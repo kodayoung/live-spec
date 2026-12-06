@@ -1,0 +1,33 @@
+{
+  "name": "live-spec",
+  "version": "0.1.0",
+  "private": true,
+  "author": "Dayoung Ko",
+  "license": "MIT",
+  "type": "module",
+  "description": "프론트 레포를 수정하지 않고 로컬 화면 위에 목업·설명 스티커·코멘트를 얹는 기획 도구",
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env proxy/server.js",
+    "gen": "node --env-file-if-exists=.env scripts/gen-specs.js",
+    "check": "node --env-file-if-exists=.env scripts/check-specs.js",
+    "snapshot": "node --env-file-if-exists=.env scripts/snapshot.js",
+    "snapshots": "node --env-file-if-exists=.env scripts/snapdiff.js --list",
+    "snapdiff": "node --env-file-if-exists=.env scripts/snapdiff.js",
+    "setup": "node scripts/setup.js",
+    "bundle": "node --env-file-if-exists=.env scripts/bundle.js",
+    "deploy": "bash scripts/deploy-pages.sh",
+    "share": "npm run bundle -- --skip-build && npm run deploy",
+    "check:comments": "node scripts/check-comments.js"
+  },
+  "dependencies": {
+    "http-proxy": "^1.18.1",
+    "modern-screenshot": "^4.7.0",
+    "yaml": "^2.9.1"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
+}

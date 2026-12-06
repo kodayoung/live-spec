@@ -1,0 +1,11 @@
+node_modules/
+.env
+check-report.json
+public/
+patches/
+.cache/
+**/mocks/recorded/
+.builds/
+# PROJECT_DIR 을 비워 example/ 로 돌릴 때 실제 기획안이 쌓이는 곳. 도구 저장소에 올리지 않는다
+example/specs/generated/
+example/snapshots/
