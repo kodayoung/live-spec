@@ -25,11 +25,6 @@ if [ -d patches ]; then cp -r patches "$tmp/patches"; fi
 
 cd "$tmp"
 git init -q
-# 인수인계 페이지(public/handover/)는 다른 도구가 같은 pages 가지에 따로 올릴 수 있다.
-# 통째로 덮어쓸 때 지워지지 않게 지금 원격 pages 에 있는 것을 그대로 옮겨 싣는다.
-if git fetch -q --depth 1 "$remote" pages 2>/dev/null; then
-  git checkout -q FETCH_HEAD -- public/handover 2>/dev/null || true
-fi
 git add -A
 git commit -q -m "공유 링크 $(date '+%Y-%m-%d %H:%M')"
 git push -q -f "$remote" HEAD:pages
