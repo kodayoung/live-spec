@@ -218,7 +218,7 @@ async function main() {
   console.log(`  ${초록(`제자리 ${합계.ok}`)}  ${빨강(`못 찾음 ${합계.없음}`)}  ${노랑(`여러 개 ${합계.여러개}`)}`)
   console.log(`  적중률 ${전체 ? Math.round((합계.ok / 전체) * 100) : 0}%`)
   console.log(`\n자세한 내용과 고칠 후보: ${path.relative(process.cwd(), REPORT_FILE)}`)
-  console.log(흐림('고치는 법은 README 의 "패널 항목에 \'화면에 없음\' 이 뜹니다" 를 보세요.'))
+  console.log(흐림('고치는 법은 docs/setup.md 의 "자주 생기는 문제" 를 보세요.'))
 }
 
 main()

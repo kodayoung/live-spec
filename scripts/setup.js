@@ -155,7 +155,7 @@ if (E.FRONT_REPO && fs.existsSync(E.FRONT_REPO)) {
 /* 7. 깃랩 (코멘트용) */
 console.log('\n깃랩 코멘트 (선택)')
 if (!E.GITLAB_TOKEN) {
-  경고('GITLAB_TOKEN 이 비어 있습니다 - 코멘트 기능만 꺼집니다', '토큰을 발급해 .env 의 GITLAB_TOKEN 에 넣으세요 (README 참고)')
+  경고('GITLAB_TOKEN 이 비어 있습니다 - 코멘트 기능만 꺼집니다', '토큰을 발급해 .env 의 GITLAB_TOKEN 에 넣으세요 (docs/setup.md 참고)')
 } else if (!E.GITLAB_PROJECT_ID) {
   경고('GITLAB_PROJECT_ID 가 비어 있습니다', '.env 의 GITLAB_PROJECT_ID 를 채우세요')
 } else {
@@ -168,7 +168,7 @@ if (!E.GITLAB_TOKEN) {
     else
       경고(
         `깃랩이 ${res.status} 로 거절했습니다`,
-        '토큰 권한을 확인하세요 - Project/Work Item/Member/Label 읽기 + Work Item 생성 (README 참고)',
+        '토큰 권한을 확인하세요 - Project/Work Item/Member/Label 읽기 + Work Item 생성 (docs/setup.md 참고)',
       )
   } catch {
     경고('깃랩에 연결하지 못했습니다', '사내망에 붙어 있는지, GITLAB_URL 이 맞는지 확인하세요')
@@ -197,4 +197,4 @@ if (!문제.length) {
   }
   if (!급한것.length) console.log(`\n${초록('시작할 수 있습니다: npm run dev')}`)
 }
-console.log(흐림('\n자세한 설명은 README.md'))
+console.log(흐림('\n자세한 설명은 docs/setup.md'))
