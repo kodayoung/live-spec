@@ -35,6 +35,8 @@
   const 이건스펙 = (s) => Boolean(s.plans) && (s._건 ? s._건 === window.__PK_PLAN?.slug : s.plans.some((p) => 이건이름().includes(p)))
   // 제품마다 다른 값(.env 의 ISSUE_LINKS · MENU_ROUTES). 프록시와 공유 링크가 window.__PK_CONF 로 넘긴다
   const 설정 = window.__PK_CONF ?? {}
+  // 코멘트가 올라가는 곳의 이름. 공유 링크는 깃랩뿐이라 설정이 없으면 깃랩이다
+  const 호스트 = 설정.host || '깃랩'
   /** 'a=b, c = d' 꼴 설정을 [[a, b], [c, d]] 로. 값 없는 조각은 버리고 같은 이름(대소문자 무시)은 처음 것만 */
   const 짝들 = (s) => {
     const 본것 = new Set()
@@ -866,7 +868,7 @@
               <button class="ghost reply" type="button">답글</button>
               ${해결권한 ? `<button class="ghost resolve" type="button">${x.resolved ? '다시 열기' : '해결'}</button>` : ''}
               ${x.resolved && x.closedBy ? `<span class="tags">${esc(x.closedBy)} 해결</span>` : ''}
-              ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noreferrer" class="tags">깃랩 #${esc(x.id)} 열기${아이콘('바깥', 11)}</a>` : ''}
+              ${x.url ? `<a href="${esc(x.url)}" target="_blank" rel="noreferrer" class="tags">${호스트} #${esc(x.id)} 열기${아이콘('바깥', 11)}</a>` : ''}
             </div></div>`
 
   function cmtHtml(t) {
@@ -1851,11 +1853,11 @@
           ${기존.length ? `<div class="list">${기존.filter((x) => !x.resolved).map(줄).join('')}${
             닫힌.length ? `<details${닫힌.some((x) => x.id === 답글대상) ? ' open' : ''}><summary>해결된 코멘트 ${닫힌.length}건</summary>${닫힌.map(줄).join('')}</details>` : ''
           }</div>` : ''}
-          <div class="mode">${답글 ? `${답글.url ? `<a href="${esc(답글.url)}" target="_blank" rel="noreferrer">깃랩 #${esc(답글.id)}${아이콘('바깥', 11)}</a>` : `깃랩 #${esc(답글.id)}`}에 답글로 올립니다 <button class="ghost new" type="button">새 코멘트로 쓰기</button>` : ''}</div>
+          <div class="mode">${답글 ? `${답글.url ? `<a href="${esc(답글.url)}" target="_blank" rel="noreferrer">${호스트} #${esc(답글.id)}${아이콘('바깥', 11)}</a>` : `${호스트} #${esc(답글.id)}`}에 답글로 올립니다 <button class="ghost new" type="button">새 코멘트로 쓰기</button>` : ''}</div>
           <textarea placeholder="${답글대상 ? '답글을 입력하세요.' : '코멘트를 입력하세요.'} @를 치면 멤버 목록이 뜹니다.">${esc(초고)}</textarea>
           <label class="opt"><input type="checkbox" class="shot"${캡처켬() ? ' checked' : ''}> 이 자리 화면 캡처도 함께 올리기</label>
           <div class="acts"><button class="keep" type="button" title="오른쪽 아래 목록에 쌓아 두고 나중에 한 번에 올립니다">담기</button><button class="ghost send" type="button">바로 등록</button><button class="ghost cancel" type="button">취소</button><span class="hint">${
-            답글대상 ? `깃랩 #${esc(답글대상)}에 답글로` : `깃랩 새 이슈 · 메뉴::${esc(이메뉴)}`
+            답글대상 ? `${호스트} #${esc(답글대상)}에 답글로` : `${호스트} 새 이슈 · 메뉴::${esc(이메뉴)}`
           }</span></div>
           <p class="err"></p></div>`
     composer.classList.add('on')
@@ -2442,7 +2444,7 @@
         if (!res.ok) throw new Error(made.message ?? '등록하지 못했습니다')
       }
       개선요청닫기(true)
-      알림(`개선 요청을 남겼습니다 (깃랩 #${made.iid})`)
+      알림(`개선 요청을 남겼습니다 (${호스트} #${made.iid})`)
     } catch (err) {
       // 공유 링크 출입증이 만료됐으면 다시 로그인 칸으로
       if (err.needLogin) return 개선요청그리기()

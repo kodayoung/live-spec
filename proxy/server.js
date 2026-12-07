@@ -13,7 +13,7 @@ import { findMock, sendMock, mocksServedSince } from './mock.js'
 import { specsForRoute, planOf, guideOf, 이력of, 고치기 } from './specs.js'
 import { kbStatus, refreshRemote } from './kb.js'
 import { remoteStatus } from './kbremote.js'
-import * as gitlab from './gitlab.js'
+import * as comments from './comments.js'
 import { historyOf } from './history.js'
 import { PROJECT_DIR, 프로젝트 } from './project.js'
 
@@ -41,7 +41,7 @@ const OVERLAY_FILES = {
 }
 // 오버레이도 어느 건인지 안다. 그 건이 손대지 않은 화면에서는 번호 대신 손댄 화면 목록을 보인다
 // 제품마다 다른 값. 오버레이가 window.__PK_CONF 로 받는다(공유 링크는 bundle.js 가 같은 꼴로 굽는다)
-const 제품설정 = { links: process.env.ISSUE_LINKS ?? '', menus: process.env.MENU_ROUTES ?? '', kit: gitlab.kitReady }
+const 제품설정 = { links: process.env.ISSUE_LINKS ?? '', menus: process.env.MENU_ROUTES ?? '', kit: comments.kitReady, host: comments.hostName }
 // 개정 이력은 결정.md 를 화면을 열 때마다 다시 읽는다. 결정이 늘어도 프록시를 다시 띄우지 않아도 보이게
 const overlayTag = () =>
   `<script>window.__PK_PLAN=${JSON.stringify(건 && { ...건, history: 이력of(건) }).replace(/</g, '\\u003c')};` +
@@ -256,7 +256,7 @@ const json = (res, data) => {
 const server = http.createServer((req, res) => {
   const [pathname, query = ''] = req.url.split('?')
 
-  // 도구 창구(/__spec)는 이 도구 화면에서 부른 것만 받는다. 도구가 내 깃랩 토큰으로 글을 쓰기 때문이다.
+  // 도구 창구(/__spec)는 이 도구 화면에서 부른 것만 받는다. 도구가 내 토큰으로 글을 쓰기 때문이다.
   //   Host 확인 = 남의 도메인을 127.0.0.1 로 돌려 붙는 수법(DNS 리바인딩) 차단
   //   Origin 확인 = 다른 로컬 웹페이지가 보내는 쓰기 차단 / JSON 만 = 몰래 보내는 폼 전송 차단
   if (pathname.startsWith(`${OVERLAY_BASE}/`)) {
@@ -291,7 +291,7 @@ const server = http.createServer((req, res) => {
   }
   // 지금 무엇을 보고 있는지 (툴바 표시용)
   if (pathname === `${OVERLAY_BASE}/status`) {
-    return gitlab.frontBranch().then(
+    return comments.frontBranch().then(
       (branch) => json(res, { branch, mockMode: MOCK_MODE }),
       () => json(res, { branch: null, mockMode: MOCK_MODE }),
     )
@@ -328,44 +328,44 @@ const server = http.createServer((req, res) => {
     if (req.method === 'POST') 올리기()
     return json(res, 올림)
   }
-  // ── 깃랩 코멘트. 토큰은 여기서만 쓰고 브라우저로 내려보내지 않는다.
+  // ── 코멘트(깃랩 또는 깃허브 이슈). 토큰은 여기서만 쓰고 브라우저로 내려보내지 않는다.
   if (pathname.startsWith(`${OVERLAY_BASE}/comments`) || pathname === `${OVERLAY_BASE}/members` || pathname === `${OVERLAY_BASE}/kit-request`) {
     const fail = (err) => {
-      console.error(`⚠  깃랩 호출 실패: ${err.message}`)
+      console.error(`⚠  ${comments.hostName} 호출 실패: ${err.message}`)
       res.writeHead([400, 404].includes(err.status) ? err.status : err.status === 401 || err.status === 403 ? 403 : 502, {
         'Content-Type': 'application/json; charset=utf-8',
       })
       res.end(JSON.stringify({ message: err.message, created: err.created }))
     }
-    if (!gitlab.gitlabReady) {
+    if (!comments.ready) {
       req.resume()
-      return json(res, { off: true, message: gitlab.gitlabStatus() })
+      return json(res, { off: true, message: comments.status() })
     }
     const q = new URLSearchParams(query)
 
     if (req.method === 'GET' && pathname === `${OVERLAY_BASE}/members`) {
-      return gitlab.members(q.get('q') ?? '').then((list) => json(res, list), fail)
+      return comments.members(q.get('q') ?? '').then((list) => json(res, list), fail)
     }
-    // 기획 도구 개선 요청. 제목·본문은 오버레이가 짓고 여기서는 도구 저장소(.env 의 KIT_GITLAB_PROJECT)에 올리기만 한다
+    // 기획 도구 개선 요청. 제목·본문은 오버레이가 짓고 여기서는 도구 저장소(.env 의 KIT_GITLAB_PROJECT, 깃허브면 KIT_GITHUB_REPO)에 올리기만 한다
     if (pathname === `${OVERLAY_BASE}/kit-request`) {
       return readBody(req)
         .then(async (b) => {
-          if (!gitlab.kitReady) throw bad('개선 요청이 꺼져 있습니다. .env에 KIT_GITLAB_PROJECT를 넣어 주세요')
+          if (!comments.kitReady) throw bad(`개선 요청이 꺼져 있습니다. .env에 ${comments.kitEnv}를 넣어 주세요`)
           const title = String(b.title ?? '').replace(/\s+/g, ' ').trim().slice(0, 250)
           const description = String(b.description ?? '').trim().slice(0, 20000)
           if (!title || !description) throw bad('내용이 없습니다')
-          json(res, await gitlab.addKitRequest(title, description))
+          json(res, await comments.addKitRequest(title, description))
         })
         .catch(fail)
     }
-    // 메뉴는 라벨 이름이 된다. 쉼표는 깃랩이 라벨 구분자로 읽으므로 뺀다
+    // 메뉴는 라벨 이름이 된다. 쉼표는 라벨 구분자로 읽으므로 뺀다
     const 메뉴 = (v) => String(v ?? '').replace(/,/g, '').trim()
     const 번호 = (v) => (/^\d+$/.test(String(v)) ? String(v) : null)
 
     if (req.method === 'GET') {
       const menu = 메뉴(q.get('menu'))
       if (!menu) return json(res, { threads: [] })
-      return gitlab.listThreads(menu).then((threads) => json(res, { threads, listUrl: gitlab.listUrl(menu) }), fail)
+      return comments.listThreads(menu).then((threads) => json(res, { threads, listUrl: comments.listUrl(menu) }), fail)
     }
     if (req.method === 'POST') {
       return readBody(req)
@@ -378,26 +378,26 @@ const server = http.createServer((req, res) => {
           const 캡처붙임 = async (text) => {
             if (!b.image) return text
             try {
-              return `${text}\n\n${await gitlab.upload(b.image)}`
+              return `${text}\n\n${await comments.upload(b.image)}`
             } catch (err) {
-              console.error(`⚠  화면 캡처를 깃랩에 올리지 못해 글만 올립니다: ${err.message}`)
+              console.error(`⚠  화면 캡처를 ${comments.hostName}에 올리지 못해 글만 올립니다: ${err.message}`)
               captureDropped = true
               return text
             }
           }
           if (pathname.endsWith('/resolve')) {
             if (!iid) throw bad('이슈 번호가 없습니다')
-            await gitlab.setResolved(iid, Boolean(b.resolved))
+            await comments.setResolved(iid, Boolean(b.resolved))
           } else if (iid) {
             if (!body) throw bad('답글 내용이 없습니다')
-            await gitlab.reply(iid, body, 캡처붙임)
+            await comments.reply(iid, body, 캡처붙임)
           } else {
             const menu = 메뉴(b.menu)
             if (!menu || !body) throw bad('메뉴나 내용이 없습니다')
             // 꼬리표 줄에 들어가는 값이다. [ ] 나 줄바꿈이 섞이면 가짜 꼬리표를 끼워 넣을 수 있다
             if (!/^[^[\]\r\n]+$/.test(String(b.specId ?? ''))) throw bad('요소 id가 올바르지 않습니다')
             if (!/^\/[^[\]\s]*$/.test(String(b.route ?? ''))) throw bad('화면 주소가 올바르지 않습니다')
-            const [branch, sha] = await Promise.all([gitlab.frontBranch(), gitlab.frontSha()])
+            const [branch, sha] = await Promise.all([comments.frontBranch(), comments.frontSha()])
             // since = 페이지를 연 시각. 앱 안 화면 이동으로는 바뀌지 않는다. 그 뒤로 답한 목업만 붙인다.
             const mock = mocksServedSince(Number(b.since) || Date.now())
             const title = String(b.title ?? '').slice(0, 250) || `[${menu}] 화면 코멘트`
@@ -406,7 +406,7 @@ const server = http.createServer((req, res) => {
             // 이슈를 본 사람이 그 화면을 바로 열 수 있게 공유 링크(있으면)의 그 화면 주소를 적는다. 내 PC 주소(localhost)는 남이 못 연다
             const link = process.env.PAGES_URL && PLAN ? `${process.env.PAGES_URL.replace(/\/?$/, '/')}?plan=${PLAN}&go=${b.route}` : ''
             const 곁 = { screen: 한줄(b.screen), item: 한줄(b.item), link }
-            await gitlab.addThread(menu, title, { specId: b.specId, route: b.route, branch, sha, mock, at: b.at }, await 캡처붙임(body), 곁)
+            await comments.addThread(menu, title, { specId: b.specId, route: b.route, branch, sha, mock, at: b.at }, await 캡처붙임(body), 곁)
           }
           json(res, { ok: true, captureDropped })
         })
@@ -469,7 +469,7 @@ const 원격새로고침 = () => refreshRemote().catch(() => {})
 원격새로고침()
 setInterval(원격새로고침, 5 * 60 * 1000)
 
-// 이 PC 에서만 연다. 도구가 내 깃랩 토큰으로 글을 쓰므로, 같은 망의 다른 PC 가 부르지 못하게 한다.
+// 이 PC 에서만 연다. 도구가 내 토큰으로 글을 쓰므로, 같은 망의 다른 PC 가 부르지 못하게 한다.
 server.listen(PORT, '127.0.0.1', () => {
   console.log(`기획 도구 중간 창구: http://localhost:${PORT}  →  ${FRONT_URL}`)
   console.log(`프로젝트 폴더: ${PROJECT_DIR}`)
@@ -477,16 +477,16 @@ server.listen(PORT, '127.0.0.1', () => {
   if (rs) console.log(rs)
   console.log(kbStatus())
   console.log(`기획 건: ${PLAN ?? '(plans.yaml 에 없는 갈래 - 기획 건 전용 스펙은 안 보입니다)'}`)
-  console.log(gitlab.gitlabStatus())
-  gitlab.whoami().then((me) => {
+  console.log(comments.status())
+  comments.whoami().then((me) => {
     if (!me) return
-    if (me.error) return console.error(`⚠  깃랩 토큰 확인 실패: ${me.error}`)
-    if (me.scoped) return console.log('깃랩 계정: 프로젝트 한정 토큰 (첫 코멘트 등록 때 작성자를 확인합니다)')
-    console.log(`깃랩 계정: ${me.name} (@${me.username})`)
-    if (gitlab.EXPECTED && me.username !== gitlab.EXPECTED) {
+    if (me.error) return console.error(`⚠  ${comments.hostName} 토큰 확인 실패: ${me.error}`)
+    if (me.scoped) return console.log(`${comments.hostName} 계정: 프로젝트 한정 토큰 (첫 코멘트 등록 때 작성자를 확인합니다)`)
+    console.log(`${comments.hostName} 계정: ${me.name} (@${me.username})`)
+    if (comments.EXPECTED && me.username !== comments.EXPECTED) {
       console.warn(`
-⚠  기대한 계정(@${gitlab.EXPECTED})이 아닙니다. 이 계정으로 코멘트가 등록됩니다.`)
-      console.warn(`   의도한 게 아니면 지금 멈추고 .env 의 GITLAB_TOKEN 을 확인하세요.
+⚠  기대한 계정(@${comments.EXPECTED})이 아닙니다. 이 계정으로 코멘트가 등록됩니다.`)
+      console.warn(`   의도한 게 아니면 지금 멈추고 .env 의 ${comments.tokenEnv} 을 확인하세요.
 `)
     }
   })

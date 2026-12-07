@@ -189,7 +189,7 @@
       .filter(Boolean)
       .join(' ')
   // 본문 끝에 붙인 화면 캡처(![..](/uploads/..))는 떼어 image(절대 주소)로 둔다. 패널에는 글만 보이고 캡처는 링크로 연다
-  const 캡처 = /\s*!\[[^\]\n]*\]\((\/[^)\s]*uploads\/[^)\s]+)\)\s*$/
+  const 캡처 = /\s*!\[[^\]\n]*\]\(((?:\/[^)\s]*uploads\/|https?:\/\/[^)\s]*\/live-spec-captures\/)[^)\s]+)\)\s*$/
   // 이슈 본문은 기획안을 보고 남긴 질문·의견 틀(내용 · 위치 · 참고사항)로 쓴다. 칸과 목록 모양은 QA 이슈 양식을 따랐다.
   // 도구가 읽는 꼬리표는 깃랩 화면에 안 보이게 맨 끝 HTML 주석에 둔다. 예전 이슈는 꼬리표가 첫 줄에 있다.
   // 글: 코멘트 글(끝에 캡처가 붙어 올 수 있다) · 곁: { screen 화면 이름, item 항목 이름, link 그 화면 공유 링크 }
@@ -219,7 +219,7 @@
   const strip = (d) => {
     if (!d.includes(꼬리표머리)) return d.replace(/^\[spec:.*/, '').trim()
     const 글 = (d.match(/(?:^|\n)## (?:내용|증상)\n([\s\S]*?)\n## (?:위치|재현방법)\n/) ?? [])[1]?.trim() ?? ''
-    const 그림 = d.match(/!\[[^\]\n]*\]\(\/[^)\s]*uploads\/[^)\s]+\)/)
+    const 그림 = d.match(/!\[[^\]\n]*\]\((?:\/[^)\s]*uploads\/|https?:\/\/[^)\s]*\/live-spec-captures\/)[^)\s]+\)/)
     return 그림 ? `${글}\n\n${그림[0]}` : 글
   }
   const tagOf = (body, key) => (꼬리표줄(body).match(new RegExp(`\\[${key}:([^\\]]+)\\]`)) ?? [])[1] ?? null
@@ -237,7 +237,7 @@
       author,
       at,
       body: m ? body.slice(0, m.index).trim() : body,
-      image: m ? `${HOST}${m[1].startsWith('/uploads/') ? `/${PROJECT}` : ''}${m[1]}` : null,
+      image: m ? (/^https?:/.test(m[1]) ? m[1] : `${HOST}${m[1].startsWith('/uploads/') ? `/${PROJECT}` : ''}${m[1]}`) : null,
     }
   }
   const toThread = (issue, notes) => {
