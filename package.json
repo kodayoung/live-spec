@@ -17,7 +17,8 @@
     "bundle": "node --env-file-if-exists=.env scripts/bundle.js",
     "deploy": "bash scripts/deploy-pages.sh",
     "share": "npm run bundle -- --skip-build && npm run deploy",
-    "check:comments": "node scripts/check-comments.js"
+    "check:comments": "node scripts/check-comments.js",
+    "check:locator": "node scripts/check-locator.js"
   },
   "dependencies": {
     "http-proxy": "^1.18.1",

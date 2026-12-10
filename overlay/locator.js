@@ -159,6 +159,56 @@
       .slice(0, limit)
   }
 
+  // Tailwind 같은 유틸리티 클래스는 "어느 컴포넌트인지"를 말해주지 않고, 화면이 바뀌면 같이 바뀐다.
+  // 접두어(p-4, flex, text-sm, dark:… 등)로 걸러낸다.
+  const 유틸클래스 =
+    /^(?:-?(?:p|m|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|w|h|min|max|size|flex|grid|gap|text|font|bg|border|rounded|items|justify|content|inline|block|hidden|shadow|space|divide|leading|tracking|overflow|truncate|line|relative|absolute|fixed|sticky|static|inset|top|left|right|bottom|z|opacity|transition|duration|ease|delay|animate|cursor|select|whitespace|break|order|col|row|self|place|object|aspect|ring|outline|sr|only|is|has|tap|shrink|grow|basis|underline|uppercase|lowercase|capitalize|italic|antialiased|pointer|touch|fill|stroke|filter|blur|backdrop|scale|rotate|translate|origin|transform|visible|invisible|container|dark|group|peer)(?:-|$))/
+
+  // CSS-in-JS·번들러가 만든 해시 클래스(css-1a2b3c, sc-…, Button_root__x9Ya2)는 빌드마다 바뀐다.
+  function 생성된이름(이름) {
+    if (이름.length > 40 || /^(?:css|sc|jsx|emotion|svelte)-/.test(이름) || /\d{3,}|__|:r/.test(이름)) return true
+    const 꼬리 = 이름.split(/[-_]/).pop() ?? ''
+    return 꼬리.length >= 5 && /\d/.test(꼬리) && /[a-z]/i.test(꼬리)
+  }
+
+  /** 요소의 클래스 중 오래 가는 것만 (최대 2개) */
+  function 안정클래스(el) {
+    const out = []
+    for (const c of el.classList) {
+      if (!c || /[:[\]/.!#%@()]/.test(c) || 유틸클래스.test(c) || 생성된이름(c)) continue
+      out.push(c)
+      if (out.length === 2) break
+    }
+    return out
+  }
+
+  /**
+   * 요소에서 위로 올라가며 짧은 CSS 경로를 만든다 (최대 5단계, id 를 만나면 거기서 멈춤).
+   * classes 가 true 면 안정적인 클래스와 data-testid 를 써서 `main > article.post-card > button` 처럼 읽기 쉽게 만든다.
+   * false 면 태그와 nth-of-type 만 쓴다.
+   */
+  function cssPath(el, classes) {
+    const parts = []
+    for (let cur = el; cur && cur !== document.body && parts.length < 5; cur = cur.parentElement) {
+      if (cur.id && !(classes && 생성된이름(cur.id))) {
+        parts.unshift(`#${CSS.escape(cur.id)}`)
+        break
+      }
+      const tag = cur.tagName.toLowerCase()
+      let sel = tag
+      if (classes) {
+        const testid = cur.getAttribute('data-testid')
+        const cls = 안정클래스(cur)
+        if (testid && testid.length <= 60) sel += `[data-testid="${testid.replace(/["\\]/g, '\\$&')}"]`
+        else if (cls.length) sel += cls.map((c) => `.${CSS.escape(c)}`).join('')
+      }
+      const sibs = [...(cur.parentElement?.children ?? [])].filter((x) => x.tagName === cur.tagName)
+      if (sibs.length > 1) sel += `:nth-of-type(${sibs.indexOf(cur) + 1})`
+      parts.unshift(sel)
+    }
+    return parts.join(' > ')
+  }
+
   /**
    * 아무 요소나 찍었을 때, 나중에 다시 찾아갈 수 있는 지정 방식을 만든다.
    * 역할+글자로 잡히면 그걸 쓰고(사람이 읽을 수 있음), 안 되면 CSS 경로로 떨어진다.
@@ -174,18 +224,14 @@
       const cand = { text: name }
       if (findAll(cand).length === 1) return cand
     }
-    // 마지막 수단: 부모를 거슬러 올라가며 짧은 CSS 경로를 만든다
-    const parts = []
-    for (let cur = el; cur && cur !== document.body && parts.length < 5; cur = cur.parentElement) {
-      if (cur.id) {
-        parts.unshift(`#${CSS.escape(cur.id)}`)
-        break
-      }
-      const tag = cur.tagName.toLowerCase()
-      const sibs = [...(cur.parentElement?.children ?? [])].filter((x) => x.tagName === cur.tagName)
-      parts.unshift(sibs.length > 1 ? `${tag}:nth-of-type(${sibs.indexOf(cur) + 1})` : tag)
-    }
-    return { css: parts.join(' > ') }
+    // 마지막 수단: 부모를 거슬러 올라가며 짧은 CSS 경로를 만든다.
+    // 안정적인 클래스를 쓴 경로가 이 요소 하나만 잡을 때만 쓰고, 아니면 예전처럼 태그 경로로 떨어진다.
+    const 경로 = cssPath(el, true)
+    try {
+      const 잡힘 = document.querySelectorAll(경로)
+      if (잡힘.length === 1 && 잡힘[0] === el) return { css: 경로 }
+    } catch {}
+    return { css: cssPath(el, false) }
   }
 
   /** 찍은 자리를 사람이 알아볼 이름으로 (카드 제목용) */
