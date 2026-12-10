@@ -152,26 +152,47 @@ if (E.FRONT_REPO && fs.existsSync(E.FRONT_REPO)) {
   if (볼값.length) console.log(`  ${흐림('pnpm dev 를 띄운 셸에 같은 환경변수가 있으면 그 값이 파일보다 이깁니다. 여기서는 그 셸을 볼 수 없습니다')}`)
 }
 
-/* 7. 깃랩 (코멘트용) */
-console.log('\n깃랩 코멘트 (선택)')
-if (!E.GITLAB_TOKEN) {
-  경고('GITLAB_TOKEN 이 비어 있습니다 - 코멘트 기능만 꺼집니다', '토큰을 발급해 .env 의 GITLAB_TOKEN 에 넣으세요 (docs/setup.md 참고)')
-} else if (!E.GITLAB_PROJECT_ID) {
-  경고('GITLAB_PROJECT_ID 가 비어 있습니다', '.env 의 GITLAB_PROJECT_ID 를 채우세요')
+/* 7. 코멘트 저장소 (깃랩 또는 깃허브) */
+if ((E.COMMENT_PROVIDER || 'gitlab').toLowerCase() === 'github') {
+  console.log('\n깃허브 코멘트 (선택)')
+  if (!E.GITHUB_TOKEN) {
+    경고('GITHUB_TOKEN 이 비어 있습니다 - 코멘트 기능만 꺼집니다', '토큰을 발급해 .env 의 GITHUB_TOKEN 에 넣으세요 (docs/setup.md 참고)')
+  } else if (!/^[\w.-]+\/[\w.-]+$/.test(E.GITHUB_REPO ?? '')) {
+    경고('GITHUB_REPO 가 비었거나 owner/repo 모양이 아닙니다', '.env 의 GITHUB_REPO 를 owner/repo 로 채우세요')
+  } else {
+    const web = (E.GITHUB_URL || 'https://github.com').replace(/\/+$/, '')
+    try {
+      const res = await fetch(`${web === 'https://github.com' ? 'https://api.github.com' : `${web}/api/v3`}/repos/${E.GITHUB_REPO}`, {
+        headers: { Authorization: `Bearer ${E.GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
+        signal: AbortSignal.timeout(5000),
+      })
+      if (res.ok) ok(`${E.GITHUB_REPO} 에 접근됩니다`)
+      else 경고(`깃허브가 ${res.status} 로 거절했습니다`, '토큰의 Repository access 와 권한(Issues, Contents 읽기·쓰기)을 확인하세요 (docs/setup.md 참고)')
+    } catch {
+      경고('깃허브에 연결하지 못했습니다', '네트워크와 GITHUB_URL 이 맞는지 확인하세요')
+    }
+  }
 } else {
-  try {
-    const res = await fetch(
-      `${E.GITLAB_URL.replace(/\/+$/, '')}/api/v4/projects/${encodeURIComponent(E.GITLAB_PROJECT_ID)}`,
-      { headers: { 'PRIVATE-TOKEN': E.GITLAB_TOKEN }, signal: AbortSignal.timeout(5000) },
-    )
-    if (res.ok) ok(`${E.GITLAB_PROJECT_ID} 에 접근됩니다`)
-    else
-      경고(
-        `깃랩이 ${res.status} 로 거절했습니다`,
-        '토큰 권한을 확인하세요 - Project/Work Item/Member/Label 읽기 + Work Item 생성 (docs/setup.md 참고)',
+  console.log('\n깃랩 코멘트 (선택)')
+  if (!E.GITLAB_TOKEN) {
+    경고('GITLAB_TOKEN 이 비어 있습니다 - 코멘트 기능만 꺼집니다', '토큰을 발급해 .env 의 GITLAB_TOKEN 에 넣으세요 (docs/setup.md 참고)')
+  } else if (!E.GITLAB_PROJECT_ID) {
+    경고('GITLAB_PROJECT_ID 가 비어 있습니다', '.env 의 GITLAB_PROJECT_ID 를 채우세요')
+  } else {
+    try {
+      const res = await fetch(
+        `${E.GITLAB_URL.replace(/\/+$/, '')}/api/v4/projects/${encodeURIComponent(E.GITLAB_PROJECT_ID)}`,
+        { headers: { 'PRIVATE-TOKEN': E.GITLAB_TOKEN }, signal: AbortSignal.timeout(5000) },
       )
-  } catch {
-    경고('깃랩에 연결하지 못했습니다', '사내망에 붙어 있는지, GITLAB_URL 이 맞는지 확인하세요')
+      if (res.ok) ok(`${E.GITLAB_PROJECT_ID} 에 접근됩니다`)
+      else
+        경고(
+          `깃랩이 ${res.status} 로 거절했습니다`,
+          '토큰 권한을 확인하세요 - Project/Work Item/Member/Label 읽기 + Work Item 생성 (docs/setup.md 참고)',
+        )
+    } catch {
+      경고('깃랩에 연결하지 못했습니다', '사내망에 붙어 있는지, GITLAB_URL 이 맞는지 확인하세요')
+    }
   }
 }
 

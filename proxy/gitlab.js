@@ -1,23 +1,10 @@
 // 깃랩 화면 코멘트. 토큰은 여기(서버)에만 있고 브라우저로 절대 내려보내지 않는다.
 // 코멘트 하나가 이슈 하나가 되고, 메뉴 라벨(메뉴::대시보드 등)로 걸러 본다.
-import fs from 'node:fs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { pick } from './env.js'
 
 const run = promisify(execFile)
-
-// .env 를 직접 읽는다. node --env-file 은 이미 있는 OS 환경변수를 덮지 않는데,
-// PC 에 사용자 환경변수 GITLAB_TOKEN(다른 계정 것)이 있으면 .env 값이 조용히 무시된다.
-// 그대로 두면 의도하지 않은 계정으로 깃랩에 글이 써진다.
-function fromEnvFile(key) {
-  try {
-    const line = fs.readFileSync('.env', 'utf8').match(new RegExp(`^${key}=(.*)$`, 'm'))
-    return line ? line[1].trim() : ''
-  } catch {
-    return ''
-  }
-}
-const pick = (key) => fromEnvFile(key) || process.env[key] || ''
 
 const HOST = pick('GITLAB_URL').replace(/\/+$/, '')
 const TOKEN = pick('GITLAB_TOKEN')
@@ -101,7 +88,7 @@ const tagLine = ({ specId, route, branch, sha, mock, at }) =>
     .filter(Boolean)
     .join(' ')
 // 본문 끝에 붙인 화면 캡처(![..](/uploads/..))는 떼어 image(절대 주소)로 둔다. 패널에는 글만 보이고 캡처는 링크로 연다
-const 캡처 = /\s*!\[[^\]\n]*\]\((\/[^)\s]*uploads\/[^)\s]+)\)\s*$/
+const 캡처 = /\s*!\[[^\]\n]*\]\(((?:\/[^)\s]*uploads\/|https?:\/\/[^)\s]*\/live-spec-captures\/)[^)\s]+)\)\s*$/
 // 이슈 본문은 기획안을 보고 남긴 질문·의견 틀(내용 · 위치 · 참고사항)로 쓴다. 칸과 목록 모양은 QA 이슈 양식을 따랐다.
 // 도구가 읽는 꼬리표는 깃랩 화면에 안 보이게 맨 끝 HTML 주석에 둔다. 예전 이슈는 꼬리표가 첫 줄에 있다.
 // 글: 코멘트 글(끝에 캡처가 붙어 올 수 있다) · 곁: { screen 화면 이름, item 항목 이름, link 그 화면 공유 링크 }
@@ -131,7 +118,7 @@ const 꼬리표줄 = (d) => (d.includes(꼬리표머리) ? d.slice(d.indexOf(꼬
 const strip = (d) => {
   if (!d.includes(꼬리표머리)) return d.replace(/^\[spec:.*/, '').trim()
   const 글 = (d.match(/(?:^|\n)## (?:내용|증상)\n([\s\S]*?)\n## (?:위치|재현방법)\n/) ?? [])[1]?.trim() ?? ''
-  const 그림 = d.match(/!\[[^\]\n]*\]\(\/[^)\s]*uploads\/[^)\s]+\)/)
+  const 그림 = d.match(/!\[[^\]\n]*\]\((?:\/[^)\s]*uploads\/|https?:\/\/[^)\s]*\/live-spec-captures\/)[^)\s]+\)/)
   return 그림 ? `${글}\n\n${그림[0]}` : 글
 }
 const tagOf = (body, key) => (꼬리표줄(body).match(new RegExp(`\\[${key}:([^\\]]+)\\]`)) ?? [])[1] ?? null
@@ -149,7 +136,7 @@ const noteOf = (author, at, body) => {
     author,
     at,
     body: m ? body.slice(0, m.index).trim() : body,
-    image: m ? `${HOST}${m[1].startsWith('/uploads/') ? `/${PROJECT}` : ''}${m[1]}` : null,
+    image: m ? (/^https?:/.test(m[1]) ? m[1] : `${HOST}${m[1].startsWith('/uploads/') ? `/${PROJECT}` : ''}${m[1]}`) : null,
   }
 }
 const toThread = (issue, notes) => {
@@ -209,7 +196,8 @@ async function listThreads(menu) {
 }
 // ── 여기까지
 
-export { listThreads, listUrl }
+// github.js 가 같은 꼬리표·본문 모양을 쓰도록 함께 내보낸다
+export { listThreads, listUrl, toThread, 본문짓기, LABEL }
 
 // 화면 코멘트 이슈만 건드린다. 번호만 바꿔 보내면 기능정의 같은 다른 이슈도 닫거나 댓글을 달 수 있기 때문이다.
 async function 코멘트이슈만(iid) {
