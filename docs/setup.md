@@ -1,5 +1,7 @@
 # 설치와 설정
 
+**한국어** | [English](en/setup.md)
+
 ## 1. 준비물
 
 - **Node 22 이상** ([nodejs.org](https://nodejs.org))
@@ -14,7 +16,7 @@ npm install
 npm run setup
 ```
 
-`npm run setup` 은 **고쳐주지 않고 무엇이 왜 필요한지만 알려줍니다.** 각자 PC 경로가 달라서요.
+`npm run setup` 은 **고쳐주지 않고 무엇이 왜 필요한지만 알려줍니다.** 설정 경로가 환경마다 다르기 때문입니다.
 빨간 `✗` 가 없으면 시작할 수 있습니다.
 
 ## 3. `.env` 채우기
@@ -156,6 +158,6 @@ npm run setup
 | `plans.yaml` | 기획 건 목록 |
 
 새 프로젝트에 붙일 때는 `example/` 을 그 프로젝트의 기획 문서 저장소에 복사하고 `PROJECT_DIR` 을 거기로 돌립니다.
-프론트 레포에는 두지 않습니다. 읽기만 하는 곳이라서요.
+프론트 레포에는 두지 않습니다. 도구는 이 폴더를 읽기만 하기 때문입니다.
 그 저장소 `.gitignore` 에 `<프로젝트 폴더>/mocks/recorded/` 를 넣어 두세요. 토큰이 든 `.env` 는 도구 쪽에만 둡니다.
 `plans.yaml` 의 `repo`·`decisions` 는 절대 경로로 적습니다. 상대 경로는 `plans.yaml` 이 아니라 도구 폴더 기준으로 풀립니다.
