@@ -69,6 +69,30 @@ Put the value in `GITLAB_TOKEN=` in `.env`, and the project in `GITLAB_PROJECT_I
 > **Windows note.** Your user environment variables may already contain a `GITLAB_TOKEN` from another account. The tool prefers `.env`, and when you post your first comment it **prints the actual author to the console**. If it is not you, a warning appears; check `.env`.
 > Set `GITLAB_EXPECTED_USER` to your GitLab username to get a warning at startup too.
 
+## 4-2. Create a GitHub token (only if comments go to GitHub issues)
+
+Put `COMMENT_PROVIDER=github` in `.env` to file comments as GitHub issues instead of GitLab issues. The issue body, labels (`화면코멘트`, `메뉴::…`), replies, resolving (closing and reopening the issue), and `@` mentions work the same as on GitLab.
+This applies to **the tool you run locally**. Share-link (`npm run bundle`) comments and the remote knowledge base are still GitLab-only.
+
+Create the token with **your own** account: GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → new token.
+Under **Repository access**, choose the repository that stores comments (and the `KIT_GITHUB_REPO` repository if you use it), and grant:
+
+| Permission | Why |
+|---|---|
+| `Issues: Read and write` | Read, post, reply to, and resolve comments; attach labels |
+| `Contents: Read and write` | Only for committing screenshots. Without it, the screenshot is dropped and the text is still posted |
+| `Metadata: Read` | Included by default |
+
+Put the value in `GITHUB_TOKEN=` in `.env`, and the repository in `GITHUB_REPO=owner/repo`.
+With a classic token, private repositories need the `repo` scope and public ones `public_repo`.
+
+> **Your repository role must be Triage or higher.** Below that, GitHub silently drops the issue's labels, so the comment never shows up in the list. The tool reports "labels were not attached" when this happens.
+
+**How screenshots are attached.** GitHub's API cannot attach files to issues. live-spec commits the PNG to a dedicated branch (`GITHUB_CAPTURE_BRANCH`, default `live-spec-captures`) and links it at the end of the issue body.
+- The branch is created on the first screenshot, with no shared history with your default branch, so it stays out of your code history and pull requests.
+- In a public repository, screenshots are public too; in a private one, only people with access see them.
+- Each screenshot is a commit and uses repository storage. Delete the branch to clean up (images in issues will break).
+
 ## 5. Run
 
 ```bash

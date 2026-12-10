@@ -111,7 +111,7 @@ The full list is in the [configuration reference](docs/en/configuration.md) and 
 ## Supported platforms
 
 Comments (issues), share links (Pages), and fetching a remote knowledge base are implemented for GitLab.
-When you run the tool locally, comments can also be filed as GitHub issues: set `COMMENT_PROVIDER=github` with `GITHUB_TOKEN` and `GITHUB_REPO` (owner/repo) in `.env` (see `.env.example`). Share links and the remote knowledge base are still GitLab-only.
+When you run the tool locally, comments can also be filed as GitHub issues: set `COMMENT_PROVIDER=github` with `GITHUB_TOKEN` and `GITHUB_REPO` (owner/repo) in `.env` (see [Setup](docs/en/setup.md#4-2-create-a-github-token-only-if-comments-go-to-github-issues)). Share links and the remote knowledge base are still GitLab-only.
 Without GitLab or GitHub, the spec panel, mocks, in-panel editing, and the screen check still work; only comments and share links are disabled.
 
 ## Documentation

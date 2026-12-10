@@ -52,6 +52,21 @@ Without these, only comments turn off. Create the token with **your own** accoun
 
 Comments are stored one issue per comment, labelled `화면코멘트` ("screen comment") and `메뉴::<menu>`.
 
+## Comments (GitHub)
+
+Set `COMMENT_PROVIDER=github` to file comments as GitHub issues instead of GitLab issues. This applies to the tool you run locally; share-link comments and the remote knowledge base are still GitLab-only. See [Setup](setup.md#4-2-create-a-github-token-only-if-comments-go-to-github-issues).
+
+| Variable | Default | Description |
+|---|---|---|
+| `COMMENT_PROVIDER` | `gitlab` | `gitlab` or `github`. Any other value turns comments off |
+| `GITHUB_TOKEN` | empty | Your personal access token |
+| `GITHUB_REPO` | empty | Repository that stores comment issues, as `owner/repo` |
+| `GITHUB_URL` | `https://github.com` | GitHub Enterprise Server address. The API is `<address>/api/v3` |
+| `GITHUB_LABELS` | empty | Labels always added to comment issues, comma-separated. The panel's comment list is filtered by them too |
+| `GITHUB_EXPECTED_USER` | empty | Your GitHub username. Warns if the token belongs to someone else. Empty means no check |
+| `GITHUB_CAPTURE_BRANCH` | `live-spec-captures` | Branch that screenshots are committed to (GitHub's API cannot attach files to issues) |
+| `KIT_GITHUB_REPO` | empty | Repository (`owner/repo`) that receives **도구 개선 요청** feedback. Empty hides the button |
+
 ## Remote knowledge base (GitLab)
 
 When `GITLAB_URL` and `GITLAB_TOKEN` are set and a project is known, live-spec fetches the newest `*.json` snapshot from a GitLab repository every five minutes (file names are dates, so name order is time order) and keeps the last copy in `.cache/kb-remote.json` so it still works offline. The token needs the `Repository: Read` permission.
@@ -74,8 +89,6 @@ Nothing here is secret; these values are baked into the published bundle. See [P
 | `PAGES_URL` | empty | The published link address. Must match the GitLab application's Redirect URI character for character |
 | `PAGES_REPO` | the tool's own remote | Repository that `npm run deploy` overwrites the `pages` branch of (a `git push` target). Choose the repository that holds the planning documents and comment issues |
 | `PAGES_TITLE` | `기획 검토` | Title of the share link's first screen ("planning review") |
-
-`.env.example` also lists `FRONT_DIST` (the front end's build output), but no script reads it: `npm run bundle` builds each plan's front end itself, from the `repo` path given in `plans.yaml`.
 
 ## Screen check (`npm run check`)
 
