@@ -159,14 +159,50 @@
       .slice(0, limit)
   }
 
-  // Tailwind 같은 유틸리티 클래스는 "어느 컴포넌트인지"를 말해주지 않고, 화면이 바뀌면 같이 바뀐다.
-  // 접두어(p-4, flex, text-sm, dark:… 등)로 걸러낸다.
-  const 유틸클래스 =
-    /^(?:-?(?:p|m|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|w|h|min|max|size|flex|grid|gap|text|font|bg|border|rounded|items|justify|content|inline|block|hidden|shadow|space|divide|leading|tracking|overflow|truncate|line|relative|absolute|fixed|sticky|static|inset|top|left|right|bottom|z|opacity|transition|duration|ease|delay|animate|cursor|select|whitespace|break|order|col|row|self|place|object|aspect|ring|outline|sr|only|is|has|tap|shrink|grow|basis|underline|uppercase|lowercase|capitalize|italic|antialiased|pointer|touch|fill|stroke|filter|blur|backdrop|scale|rotate|translate|origin|transform|visible|invisible|container|dark|group|peer)(?:-|$))/
+  // 유틸리티 클래스는 "어느 컴포넌트인지"를 말해주지 않고, 화면이 바뀌면 같이 바뀐다. 프레임워크별로 걸러낸다.
+  // 컴포넌트 클래스(card, btn, navbar, form-control …)는 남긴다. 걸러도 경로가 하나로 안 잡히면 describe() 가 태그 경로로 떨어진다.
+  const 유틸규칙 = [
+    // Tailwind · Windi · UnoCSS (p-4, flex, text-sm, dark:… 등)
+    /^(?:-?(?:p|m|px|py|pt|pb|pl|pr|mx|my|mt|mb|ml|mr|w|h|min|max|size|flex|grid|gap|text|font|bg|border|rounded|items|justify|content|inline|block|hidden|shadow|space|divide|leading|tracking|overflow|truncate|line|relative|absolute|fixed|sticky|static|inset|top|left|right|bottom|z|opacity|transition|duration|ease|delay|animate|cursor|select|whitespace|break|order|col|row|self|place|object|aspect|ring|outline|sr|only|is|has|tap|shrink|grow|basis|underline|uppercase|lowercase|capitalize|italic|antialiased|pointer|touch|fill|stroke|filter|blur|backdrop|scale|rotate|translate|origin|transform|visible|invisible|container|dark|group|peer)(?:-|$))/,
+    /^-?(?:ms|me|ps|pe|float|clear|columns|decoration|indent|snap|scroll|will|appearance|resize|accent|caret|mix|drop|invert|grayscale|sepia|saturate|contrast|brightness|hue|skew|isolation|hyphens)(?:-|$)/,
+    /^box-(?:border|content|decoration)/,
+    /^list-(?:none|disc|decimal|inside|outside|image)/,
+    /^table-(?:auto|fixed|caption|cell|column|footer-group|header-group|row-group|row)$/,
+    /^(?:isolate|contents|flow-root|not-italic|not-sr-only|no-underline|normal-case|line-through|overline|subpixel-antialiased|tabular-nums|ordinal)$/,
+    /^(?:from|via|to)-(?:[a-z]+-\d{2,3}|transparent|current|inherit|white|black|\d+%)$/,
+    /^-?(?:start|end)-(?:\d|auto|full|px)/,
+    // UnoCSS 아이콘 (i-carbon-sun)
+    /^i-[a-z\d]+-/,
+    // Bootstrap (d-flex, ms-auto, g-3, fw-bold, fs-5, vstack, visually-hidden …)
+    /^(?:d|g|gx|gy|fs|fw|fst|lh|align|position|translate|visually|user|offset|mw|mh|vw|vh|display|embed|ratio|row-cols)-/,
+    /^link-(?:primary|secondary|success|danger|warning|info|light|dark|body|opacity|offset|underline)/,
+    /^(?:vstack|hstack|vr|small|lead|mark|initialism|clearfix|stretched-link|focus-ring|icon-link|no-gutters|h[1-6]|list-unstyled|list-inline(?:-item)?)$/,
+    // Bulma (is-*, has-* 는 위에서 걸린다) · Foundation (grid-x, cell, small-6, show-for-…)
+    /^(?:column|columns|cell|auto|hide)$/,
+    /^(?:small|medium|large|xlarge|xxlarge)-(?:\d|offset|order|up|auto|shrink|cell|centered|uncentered|push|pull|collapse|text)/,
+    /^(?:show|hide)-for-/,
+    // Tachyons · Basscss 같은 짧은 원자 클래스 (pa3, mt2, f4, dib, tc, ttu …)
+    /^[a-z]{1,3}\d{1,3}(?:-[a-z]+)?$/,
+    /^(?:dib|db|dn|di|dt|dtc|dit|fl|fr|fn|cf|tc|tl|tr|tj|ttu|ttc|ttl|ttn|ba|bt|bb|bl|br|bn|center|measure|dim|glow|v-mid|v-top|v-btm|v-base|lh-copy|lh-title|lh-solid|b--[a-z-]+)(?:-(?:ns|m|l))?$/,
+    // Pure.css 격자
+    /^pure-(?:u|g)(?:-|$)/,
+    // 색·크기 변형 (btn-primary, alert-danger, btn-sm, form-control-lg). 디자인을 바꾸면 같이 바뀐다
+    /-(?:primary|secondary|tertiary|success|danger|warning|info|light|dark|muted|white|black)(?:-|$)/,
+    /-(?:xs|sm|md|lg|xl|xxl|2xl)$/,
+    // 화면 상태에 따라 붙었다 떨어지는 클래스 (Bootstrap active·show, Angular ng-*, Vue 전환 클래스)
+    /^(?:active|show|showing|hiding|fade|in|open|opened|closed|collapsed|collapsing|disabled|selected|checked|focus|focused|hover|loading|loaded|current|expanded|light|was-validated)$/,
+    /^ng-/,
+    /-(?:enter|leave)(?:-active|-to|-from|-done)?$/,
+  ]
+  const 유틸클래스 = { test: (c) => 유틸규칙.some((r) => r.test(c)) }
 
-  // CSS-in-JS·번들러가 만든 해시 클래스(css-1a2b3c, sc-…, Button_root__x9Ya2)는 빌드마다 바뀐다.
+  // CSS-in-JS·번들러가 만든 해시 클래스는 빌드마다 바뀐다.
+  //   css-1a2b3c(emotion) · sc-…(styled-components) · Card_root__x9Ya2(CSS Modules) · _root_x9ya2_1(Vite CSS Modules)
+  //   jss12 · makeStyles-root-12(JSS) · c-PJLV(Stitches) · kzCsYB(styled-components 해시만 남은 것)
   function 생성된이름(이름) {
-    if (이름.length > 40 || /^(?:css|sc|jsx|emotion|svelte)-/.test(이름) || /\d{3,}|__|:r/.test(이름)) return true
+    if (이름.length > 40 || /^(?:css|sc|jsx|emotion|svelte|makeStyles)-/.test(이름) || /\d{3,}|__|:r/.test(이름)) return true
+    if (/^jss\d+$/.test(이름) || /^_[\w-]*\d/.test(이름) || /^c-[A-Za-z\d]*[A-Z]/.test(이름)) return true
+    if (/^[a-z][a-zA-Z]{4,7}$/.test(이름) && (이름.match(/[A-Z]/g) ?? []).length >= 2) return true
     const 꼬리 = 이름.split(/[-_]/).pop() ?? ''
     return 꼬리.length >= 5 && /\d/.test(꼬리) && /[a-z]/i.test(꼬리)
   }
@@ -291,5 +327,7 @@
 
   window.__pkLocator = {
     findAll, resolve, roleOf, nameOf, norm, candidates, describe, labelFor, describeRegion, rectOf,
+    // 점검(scripts/check-locator.js)용. 요소에서 CSS 경로에 쓸 클래스만 고른다
+    stableClasses: 안정클래스,
   }
 })()
