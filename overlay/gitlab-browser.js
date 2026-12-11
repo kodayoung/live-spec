@@ -6,10 +6,10 @@
 //
 // 돌려주는 모양은 proxy/server.js 의 /__spec/comments 와 같다. overlay.js 가 양쪽을 구분하지 않게.
 ;(() => {
-  const cfg = window.__PK_GITLAB
-  if (!cfg?.host) return
+  // 깃허브로 구운 묶음에는 깃랩 설정이 없다. 그래도 아래 이슈 본문 함수는 github-browser.js 가 같이 쓰므로 끝까지 정의한다
+  const cfg = window.__PK_GITLAB ?? {}
 
-  const HOST = cfg.host.replace(/\/+$/, '')
+  const HOST = (cfg.host ?? '').replace(/\/+$/, '')
   const PROJECT = cfg.project
   // 코멘트 이슈에 늘 함께 붙일 라벨. .env 의 GITLAB_LABELS 를 bundle.js 가 넘긴다(proxy/gitlab.js 와 같은 값)
   const LABELS = String(cfg.labels ?? '').split(',').map((s) => s.trim()).filter(Boolean)
@@ -306,6 +306,10 @@
     나 ??= window.__pkGitlab.me()
     return RESOLVERS.includes((await 나)?.username)
   }
+
+  // 이슈 본문을 짓고 읽는 법. overlay/github-browser.js 가 같은 모양으로 쓰고 읽게 내보낸다
+  window.__pkIssueFormat = { LABEL, 본문짓기, toThread }
+  if (!cfg.host) return
 
   window.__pkGitlab = {
     설정됨: Boolean(CLIENT),

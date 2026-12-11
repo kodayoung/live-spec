@@ -7,7 +7,7 @@
 // 하나의 파일로 합칠 수 없다. 그래서 건마다 주소 아래 자기 자리를 주고(/license/ 같은),
 // 툴바에서 옮겨 다니게 한다. 링크는 하나다.
 //
-// 코멘트는 보는 사람이 자기 깃랩 계정으로 로그인해서 쓴다.
+// 코멘트는 보는 사람이 자기 계정으로 쓴다. 깃랩은 로그인, 깃허브는 본인 토큰(.env 의 COMMENT_PROVIDER 를 따른다).
 // 토큰은 묶음에 넣지 않는다 - 넣으면 링크를 받은 누구나 그 계정으로 글을 쓸 수 있다.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -300,7 +300,7 @@ if (!실은건.length) {
 }
 
 /* 기획 도구 자기 파일들. 건마다 같은 것을 쓰므로 뿌리에 한 벌만 둔다. */
-for (const f of ['locator.js', 'overlay.js', 'standalone.js', 'gitlab-browser.js']) {
+for (const f of ['locator.js', 'overlay.js', 'standalone.js', 'gitlab-browser.js', 'github-browser.js']) {
   fs.copyFileSync(path.resolve('overlay', f), path.join(SPEC_OUT, f))
 }
 // 코멘트 화면 캡처 도구. 오버레이가 /__spec/capture.js 로 import 한다
@@ -321,6 +321,27 @@ const 깃랩 = {
   resolvers: process.env.GITLAB_RESOLVERS || process.env.GITLAB_EXPECTED_USER || '',
 }
 
+// 깃허브로 굽는 경우(COMMENT_PROVIDER=github). 코멘트·[코드 받기]가 깃허브 API 를 보고, 링크는 깃허브 Pages 로 올린다.
+// 비밀값은 없다. 저장소 이름과 주소뿐이다. 보는 사람은 자기 토큰을 브라우저에 넣는다(overlay/github-browser.js)
+const 깃허브로 = (process.env.COMMENT_PROVIDER || 'gitlab').toLowerCase() === 'github'
+const 깃허브 = 깃허브로
+  ? {
+      url: process.env.GITHUB_URL ?? '',
+      repo: process.env.GITHUB_REPO ?? '',
+      labels: process.env.GITHUB_LABELS ?? '',
+      captureBranch: process.env.GITHUB_CAPTURE_BRANCH ?? '',
+      redirect: process.env.PAGES_URL ?? '',
+      kitRepo: process.env.KIT_GITHUB_REPO ?? '',
+      pagesProject: pages저장소,
+      resolvers: process.env.GITHUB_RESOLVERS || process.env.GITHUB_EXPECTED_USER || '',
+    }
+  : null
+// 깃허브 Pages 는 저장소 이름 아래(<계정>.github.io/<저장소>/)에 뜬다. 이 묶음은 뿌리 주소(/)를 쓰므로
+// 개인·조직 사이트(<계정>.github.io 저장소)나 사용자 도메인이어야 한다
+if (깃허브로 && /^https?:\/\/[^/]+\/[^/?#]+/.test(process.env.PAGES_URL ?? '')) {
+  console.warn(`⚠  PAGES_URL(${process.env.PAGES_URL})이 하위 경로입니다. 공유 링크는 뿌리 주소에서만 돕니다 (docs/sharing.md 깃허브 Pages)`)
+}
+
 // 깃랩 Pages 는 파일을 10분 캐시한다(max-age=600). 다시 올려도 한 번 열어 본 사람은 옛 도구 파일을 받는다.
 // 구울 때마다 바뀌는 꼬리(?v=)를 도구 파일 주소에 붙여 새로 받게 한다. 프론트 빌드 파일은 이름에 해시가 있어 괜찮다
 const 구운때 = Date.now().toString(36)
@@ -338,13 +359,16 @@ function 끼우기(plan) {
     `<script>window.__PK_MOCKS=${스크립트값(mocks)};`,
     `window.__PK_STANDALONE=true;`,
     `window.__PK_MOCK_GROUPS=${스크립트값(묶음들)};`,
-    `window.__PK_GITLAB=${스크립트값({ ...깃랩, branch: plan.branch, sha: plan.sha })};`,
+    깃허브
+      ? `window.__PK_GITHUB=${스크립트값({ ...깃허브, branch: plan.branch, sha: plan.sha })};`
+      : `window.__PK_GITLAB=${스크립트값({ ...깃랩, branch: plan.branch, sha: plan.sha })};`,
     `window.__PK_PLAN=${스크립트값(plan)};`,
     `window.__PK_PLANS=${스크립트값(실은건.map(({ slug, title, start }) => ({ slug, title, start })))};`,
     `window.__PK_CONF=${스크립트값({ links: process.env.ISSUE_LINKS ?? '', menus: process.env.MENU_ROUTES ?? '' })};`,
     `window.__PK_BUILD=${스크립트값(구운때)};</script>`,
     `<script src="/__spec/standalone.js?v=${구운때}"></script>`,
     `<script src="/__spec/gitlab-browser.js?v=${구운때}"></script>`,
+    ...(깃허브 ? [`<script src="/__spec/github-browser.js?v=${구운때}"></script>`] : []),
     `<script src="/__spec/locator.js?v=${구운때}"></script>`,
     `<script defer src="/__spec/overlay.js?v=${구운때}"></script>`,
   ].join('')
@@ -355,7 +379,7 @@ function 끼우기(plan) {
 
   // 토큰이 묶음에 섞여 들어가면 링크를 받은 누구나 그 계정으로 깃랩에 글을 쓸 수 있다.
   // 실수로 한 번이라도 새어 나가면 되돌릴 수 없으니, 내보내기 전에 여기서 막는다.
-  for (const key of ['GITLAB_TOKEN', 'CHECK_PW', 'FIGMA_TOKEN']) {
+  for (const key of ['GITLAB_TOKEN', 'GITHUB_TOKEN', 'CHECK_PW', 'FIGMA_TOKEN']) {
     const 값 = process.env[key]
     if (값 && 값.length > 8 && html.includes(값)) {
       console.error(`중단: ${key} 값이 묶음에 섞여 들어갔습니다. 내보내지 않습니다.`)
@@ -490,6 +514,8 @@ const 실행기 = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
 fs.writeFileSync(path.join(OUT, 'index.html'), 실행기, 'utf8')
 // 깊은 주소로 바로 들어와도 같은 실행기가 받는다 (깃랩 Pages 는 없는 주소에 404.html 을 돌려준다)
 fs.writeFileSync(path.join(OUT, '404.html'), 실행기, 'utf8')
+// 깃허브 Pages 는 Jekyll 이 _ 로 시작하는 폴더(__spec/)를 빼 버린다. 이 빈 파일이 있으면 그대로 내보낸다
+if (깃허브로) fs.writeFileSync(path.join(OUT, '.nojekyll'), '')
 
 /* ── 보고 ─────────────────────────────────────────────────── */
 
@@ -502,6 +528,8 @@ console.log(`  받아둔 응답: ${Object.keys(mocks).length}건`)
 console.log(`  기획안 스펙: 화면 ${all.length}개 · 요소 ${요소수}개`)
 console.log(`  파일 ${파일수}개`)
 console.log('\n확인: npx serve public   ·  올리기: npm run deploy')
-if (!깃랩.clientId || !깃랩.redirect) {
+if (깃허브로) {
+  if (!깃허브.repo) console.log('  코멘트: 꺼짐. .env 에 GITHUB_REPO 를 넣으세요.')
+} else if (!깃랩.clientId || !깃랩.redirect) {
   console.log('  코멘트: 꺼짐. 깃랩에 앱을 등록하고 .env 에 GITLAB_OAUTH_CLIENT_ID / PAGES_URL 을 넣으세요.')
 }

@@ -6,7 +6,7 @@ You cannot ask colleagues to install the whole tool, so there is a separate way 
 
 ```bash
 npm run bundle     # builds each plan's screens into public/
-npm run deploy     # publishes to GitLab Pages
+npm run deploy     # publishes to GitLab Pages (GitHub Pages with COMMENT_PROVIDER=github)
 ```
 
 Colleagues open the address with **no install and no clone**.
@@ -111,6 +111,36 @@ After registering, put the **Application ID** shown into `.env` and bundle again
 GITLAB_OAUTH_CLIENT_ID=<Application ID>
 PAGES_URL=<exactly the same address as the Redirect URI>
 ```
+
+## Using GitHub
+
+Set `COMMENT_PROVIDER=github` in `.env` before baking, and the share link uses GitHub. The bundle and what viewers see stay the same; the differences are below.
+
+**Where it is published.** `npm run deploy` pushes the bundle to the `pages` branch of the `PAGES_REPO` repository, under a `docs/` folder. Configure the repository once:
+
+GitHub → repository → **Settings** → **Pages** → Source: **Deploy from a branch** → Branch: `pages`, folder: `/docs`
+
+- The link only works at the **root of a domain**, because the bundle uses root paths such as `/__spec/` and `/{plan}/`. Use a `<owner>.github.io` repository (user or organization site) or attach a custom domain. A project path such as `<owner>.github.io/<repo>/` does not work, and `npm run bundle` warns when `PAGES_URL` looks like one.
+- On free plans GitHub Pages is available for public repositories only. Private repositories need a paid plan, and even then the Pages site itself is public (except private Pages on Enterprise Cloud).
+- `patches/` (the **코드 받기** files) sits outside `docs/`, so it is not served by Pages. The panel downloads it through the GitHub API, so only people who can read the repository get it. In a public repository that means everyone.
+- The bundle includes `.nojekyll` so that Jekyll does not drop the `__spec/` folder.
+
+**Comments use each person's own token.** GitHub's OAuth token exchange requires a client secret and does not accept browser (CORS) requests, so a serverless link cannot sign people in the way the GitLab flow does.
+Instead, each viewer clicks **깃허브 토큰 넣기** in the panel and pastes their own token once. It stays in that browser tab (sessionStorage) and is never part of the bundle. Comments are attributed to the viewer.
+
+GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → new token
+
+| Field | Value |
+|---|---|
+| Repository access | Only the `GITHUB_REPO` repository (plus `KIT_GITHUB_REPO` for feedback and `PAGES_REPO` for code downloads) |
+| Permissions | **Issues: Read and write**. Add **Contents: Read and write** to upload screenshots |
+| Expiration | Short (the review period) |
+
+- Adding labels requires Triage or higher on that repository. Without it the issue is created without labels, and the panel says so.
+- Only the accounts in `GITHUB_RESOLVERS` can resolve comments (close or reopen the issue). Empty means `GITHUB_EXPECTED_USER`, and if that is empty too, anyone.
+- Screenshots are committed as PNG files to the `GITHUB_CAPTURE_BRANCH` branch, as in the local tool. Without Contents write access only the text is posted.
+
+`GITLAB_OAUTH_CLIENT_ID` is not used. Keep `PAGES_URL`; it is used for the screen link in issue bodies.
 
 ## Handing code over to front-end developers
 

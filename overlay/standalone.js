@@ -94,6 +94,10 @@
     // 코멘트용 깃랩 API(/api/v4/…)도 주소에 /api 가 들어간다. 가로채면 빈 목업이 대신 답한다
     const 깃랩 = window.__PK_GITLAB?.host
     if (깃랩 && String(url).startsWith(깃랩.replace(/\/+$/, ''))) return null
+    // 깃허브 API 도 같다. 사내 설치형(GitHub Enterprise Server)은 <주소>/api/v3 라 /api 로 시작한다
+    const 깃허브 = window.__PK_GITHUB
+    if (깃허브 && /^https?:\/\/api\.github\.com\//.test(String(url))) return null
+    if (깃허브?.url && String(url).startsWith(깃허브.url.replace(/\/+$/, ''))) return null
     const api = apiOf(url)
     if (!api) return null
 

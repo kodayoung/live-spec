@@ -35,8 +35,11 @@
   const 이건스펙 = (s) => Boolean(s.plans) && (s._건 ? s._건 === window.__PK_PLAN?.slug : s.plans.some((p) => 이건이름().includes(p)))
   // 제품마다 다른 값(.env 의 ISSUE_LINKS · MENU_ROUTES). 프록시와 공유 링크가 window.__PK_CONF 로 넘긴다
   const 설정 = window.__PK_CONF ?? {}
-  // 코멘트가 올라가는 곳의 이름. 공유 링크는 깃랩뿐이라 설정이 없으면 깃랩이다
-  const 호스트 = 설정.host || '깃랩'
+  // 공유 링크에서 코멘트를 주고받는 창구. 깃허브로 구운 묶음이면 github-browser.js, 아니면 gitlab-browser.js 의 것
+  const 창구 = window.__pkGithub ?? window.__pkGitlab
+  const 로그인글 = window.__pkGithub ? '깃허브 토큰 넣기' : '깃랩 계정으로 로그인'
+  // 코멘트가 올라가는 곳의 이름. 도구는 서버가 알려 주고, 공유 링크는 구운 설정을 본다
+  const 호스트 = 설정.host || (window.__pkGithub ? '깃허브' : '깃랩')
   /** 'a=b, c = d' 꼴 설정을 [[a, b], [c, d]] 로. 값 없는 조각은 버리고 같은 이름(대소문자 무시)은 처음 것만 */
   const 짝들 = (s) => {
     const 본것 = new Set()
@@ -610,7 +613,7 @@
 
   // 공유 링크에는 서버가 없다. 브라우저가 깃랩에 직접 말한다 (보는 사람 계정으로).
   const 메뉴코멘트 = async (menu) => {
-    if (혼자서) return window.__pkGitlab.comments(menu)
+    if (혼자서) return 창구.comments(menu)
     const res = await fetch(`${BASE}/comments?menu=${encodeURIComponent(menu)}`)
     const data = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error(data.message ?? `코멘트를 불러오지 못했습니다 (${res.status})`)
@@ -671,7 +674,7 @@
   /** 등록·답글·해결. 돌려받는 값의 captureDropped 는 캡처를 깃랩에 못 올려 글만 올렸다는 뜻. 여러 건을 잇달아 올릴 때는 다시읽기 = false 로 두고 끝에 한 번 읽는다 */
   async function postComment(payload, path = '', 다시읽기 = true) {
     let data
-    if (혼자서) data = await window.__pkGitlab.post(payload, path)
+    if (혼자서) data = await 창구.post(payload, path)
     else {
       const res = await fetch(`${BASE}/comments${path}`, {
         method: 'POST',
@@ -875,7 +878,7 @@
     const { element, spec } = t
     if (commentsOff) {
       return `<div class="cmt"><h5>코멘트</h5><p class="hint">${esc(commentsOff)}</p>${
-        로그인필요 ? '<button class="gl-login" type="button">깃랩 계정으로 로그인</button>' : ''
+        로그인필요 ? `<button class="gl-login" type="button">${로그인글}</button>` : ''
       }</div>`
     }
     const 이메뉴 = 메뉴of(spec)
@@ -926,7 +929,7 @@
   // 검색칸은 다시 그려도 남겨 둔다(글자를 치는 중에 코멘트가 새로 들어와도 입력이 끊기지 않게). 목록만 갈아 끼운다
   function 코멘트탭그리기() {
     if (commentsOff) {
-      body.innerHTML = `<section class="clist"><p class="hint">${esc(commentsOff)}</p>${로그인필요 ? '<button class="gl-login" type="button">깃랩 계정으로 로그인</button>' : ''}</section>`
+      body.innerHTML = `<section class="clist"><p class="hint">${esc(commentsOff)}</p>${로그인필요 ? `<button class="gl-login" type="button">${로그인글}</button>` : ''}</section>`
       return
     }
     if (!body.querySelector('.clist .csearch')) {
@@ -1177,7 +1180,7 @@
     }
     const 묶음 = e.target.closest('details[data-g] > summary')?.parentElement
     if (묶음 && !e.target.closest('a')) return void 가이드펼침.set(묶음.dataset.g, !묶음.open)
-    if (e.target.closest('.gl-login')) return window.__pkGitlab.login()
+    if (e.target.closest('.gl-login')) return 창구.login()
     const 카드 = e.target.closest('.citem')
     const item = 카드 ?? e.target.closest('.item')
     if (!item || e.target.closest('a')) return
@@ -1211,7 +1214,7 @@
       const box = e.target.closest('.thread')
       보냄(item, () => postComment({ iid: box.dataset.did, resolved: !box.classList.contains('done') }, '/resolve'))
     } else if (e.target.closest('.thread .reply')) 작성열기(t, 그자리(), e.target.closest('.thread').dataset.did)
-    else if (e.target.closest('.gl-login')) window.__pkGitlab.login()
+    else if (e.target.closest('.gl-login')) 창구.login()
   })
 
   async function 보냄(item, fn) {
@@ -1314,7 +1317,7 @@
       let list = []
       try {
         list = 혼자서
-          ? await window.__pkGitlab.members(m[1])
+          ? await 창구.members(m[1])
           : await (await fetch(`${BASE}/members?q=${encodeURIComponent(m[1])}`)).json()
       } catch {
         return 닫기()
@@ -1847,7 +1850,7 @@
       }</button>`
     composer.innerHTML = commentsOff
       ? `<div class="cmt"><div class="hd">${esc(이름)}</div><p class="hint">${esc(commentsOff)}</p>
-          <div class="acts">${로그인필요 ? '<button class="gl-login" type="button">깃랩 계정으로 로그인</button>' : ''}<button class="ghost cancel" type="button">닫기</button></div></div>`
+          <div class="acts">${로그인필요 ? `<button class="gl-login" type="button">${로그인글}</button>` : ''}<button class="ghost cancel" type="button">닫기</button></div></div>`
       : `<div class="cmt"><div class="hd">${esc(이름)}</div>
           ${기존.length ? `<div class="had">이 자리에 코멘트 ${기존.length}건${미해결 ? ` · 미해결 ${미해결}` : ' · 모두 해결됨'}<div class="hint">같은 내용이면 새로 쓰지 말고 그 줄을 눌러 답글로 이어 주세요</div></div>` : ''}
           ${기존.length ? `<div class="list">${기존.filter((x) => !x.resolved).map(줄).join('')}${
@@ -1944,7 +1947,7 @@
     const t = 작성중
     if (!t) return
     if (e.target.closest('.cancel')) return 작성닫기()
-    if (e.target.closest('.gl-login')) return window.__pkGitlab.login()
+    if (e.target.closest('.gl-login')) return 창구.login()
     const 초고 = composer.querySelector('textarea')?.value ?? ''
     // 이미 달린 코멘트에 답글로 ↔ 새 코멘트로. 쓰던 글은 그대로 가져간다
     const 줄 = e.target.closest('.row')
@@ -2038,7 +2041,7 @@
                 x.오류 ? `<div class="err">${esc(x.오류)}</div>` : ''
               }</div><button class="ghost del" type="button" data-i="${i}">빼기</button></li>`,
           )
-          .join('')}</ol><div class="acts"><button class="all" type="button">${진행 ? `등록 중 ${진행}` : `모두 등록`}</button><span class="hint">한 건씩 깃랩 이슈로 올립니다</span></div></div>`
+          .join('')}</ol><div class="acts"><button class="all" type="button">${진행 ? `등록 중 ${진행}` : `모두 등록`}</button><span class="hint">한 건씩 ${호스트} 이슈로 올립니다</span></div></div>`
       : ''
   }
   tray.addEventListener('click', async (e) => {
@@ -2282,18 +2285,18 @@
   function 코드받기() {
     const b = $('patch')
     const 건 = 건가지()
-    if (!혼자서 || !건?.patch || !window.__pkGitlab?.설정됨 || !window.__PK_GITLAB?.pagesProject) return b.remove()
+    if (!혼자서 || !건?.patch || !창구?.설정됨 || !(window.__PK_GITHUB ?? window.__PK_GITLAB)?.pagesProject) return b.remove()
     b.addEventListener('click', async () => {
-      if (!window.__pkGitlab.로그인됨()) return window.__pkGitlab.login()
+      if (!창구.로그인됨()) return 창구.login()
       try {
         const a = document.createElement('a')
-        a.href = URL.createObjectURL(await window.__pkGitlab.patch(건.slug))
+        a.href = URL.createObjectURL(await 창구.patch(건.slug))
         a.download = `${건.slug}.patch`
         a.click()
         setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
         알림(`${건.slug}.patch 를 받았습니다. 파일 맨 위에 얹는 법과 지울 데모 줄이 있습니다`)
       } catch (err) {
-        if (err.needLogin) return window.__pkGitlab.login()
+        if (err.needLogin) return 창구.login()
         알림(err.message)
       }
     })
@@ -2387,13 +2390,13 @@
   // 기획안 자리와 상관없는 글이라 코멘트 모드와 따로 왼쪽 아래 작은 버튼으로 둔다. 첫 줄이 이슈 제목이 된다
   const kit = $('kit')
   const kitBox = $('kitBox')
-  kit.hidden = !(혼자서 ? window.__pkGitlab?.개선요청됨 : 설정.kit)
+  kit.hidden = !(혼자서 ? 창구?.개선요청됨 : 설정.kit)
   function 개선요청그리기() {
     // 공유 링크는 보는 사람 깃랩 계정으로 올린다. 로그인하러 다녀오면 쓰던 글이 날아가니 쓰기 전에 로그인부터
     kitBox.innerHTML =
-      혼자서 && !window.__pkGitlab.로그인됨()
-        ? `<div class="cmt"><div class="hd">기획 도구 개선 요청</div><p class="hint">깃랩에 로그인하면 남길 수 있습니다</p>
-            <div class="acts"><button class="gl-login" type="button">깃랩 계정으로 로그인</button><button class="ghost cancel" type="button">닫기</button></div></div>`
+      혼자서 && !창구.로그인됨()
+        ? `<div class="cmt"><div class="hd">기획 도구 개선 요청</div><p class="hint">${호스트}에 로그인하면 남길 수 있습니다</p>
+            <div class="acts"><button class="gl-login" type="button">${로그인글}</button><button class="ghost cancel" type="button">닫기</button></div></div>`
         : `<div class="cmt"><div class="hd">기획 도구 개선 요청</div>
             <textarea placeholder="불편했던 점이나 있었으면 하는 기능을 적어 주세요. 첫 줄이 제목이 됩니다."></textarea>
             <div class="acts"><button class="send" type="button">등록</button><button class="ghost cancel" type="button">취소</button><span class="hint">기획 도구 저장소에 이슈로 남습니다</span></div>
@@ -2414,7 +2417,7 @@
   })
   kitBox.addEventListener('click', async (e) => {
     if (e.target.closest('.cancel')) return 개선요청닫기(true)
-    if (e.target.closest('.gl-login')) return window.__pkGitlab.login()
+    if (e.target.closest('.gl-login')) return 창구.login()
     const btn = e.target.closest('.send')
     const text = kitBox.querySelector('textarea')?.value.trim()
     if (!btn || !text) return
@@ -2437,7 +2440,7 @@
     }
     try {
       let made
-      if (혼자서) made = await window.__pkGitlab.kitRequest(payload)
+      if (혼자서) made = await 창구.kitRequest(payload)
       else {
         const res = await fetch(`${BASE}/kit-request`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
         made = await res.json().catch(() => ({}))
@@ -2455,7 +2458,7 @@
   })
 
   // 공유 링크에서 깃랩 로그인을 마치고 돌아온 길이면 여기서 출입증으로 바꾼다.
-  const 깃랩복귀 = 혼자서 && window.__pkGitlab ? window.__pkGitlab.돌아옴().catch(() => false) : Promise.resolve(false)
+  const 깃랩복귀 = 혼자서 && 창구 ? 창구.돌아옴().catch(() => false) : Promise.resolve(false)
 
   if (읽기('sessionStorage', 열림키) === 'true') setOpen(true)
 

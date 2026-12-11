@@ -43,6 +43,8 @@ npm run setup
 | `GITHUB_LABELS` | 코멘트 이슈에 늘 함께 붙일 라벨 (쉼표로 여러 개). 바꾸면 예전 코멘트가 안 보입니다 | `화면코멘트`·`메뉴::…` 라벨만 붙습니다 |
 | `GITHUB_EXPECTED_USER` | 본인 깃허브 아이디. 코멘트 작성자가 이 계정이 아니면 경고합니다 | 확인하지 않습니다 |
 | `GITHUB_CAPTURE_BRANCH` | 화면 캡처를 커밋해 둘 가지 (4-2) | `live-spec-captures` |
+| `GITHUB_RESOLVERS` | 공유 링크에서 코멘트를 해결 처리할 수 있는 깃허브 아이디 (쉼표로 여럿) | `GITHUB_EXPECTED_USER` 한 명, 그것도 비면 누구나 |
+| `KB_GITHUB_REPO` · `KB_GITHUB_PATH` · `KB_GITHUB_BRANCH` | 깃허브에서 받아올 원격 지식 베이스의 저장소·폴더·가지 (`COMMENT_PROVIDER=github` 일 때) | `GITHUB_REPO` · `snapshots` · 저장소 기본 가지 |
 | `KIT_GITHUB_REPO` | 깃허브로 쓸 때 **도구 개선 요청** 글을 남길 저장소 `owner/repo` (라벨 `개선요청`) | 버튼이 안 뜹니다 |
 | `ISSUE_LINKS` | `FE=프론트 프로젝트 주소,BE=백엔드 프로젝트 주소`. 이력 탭 커밋 메시지의 `FE#123` 이 이슈 링크가 되고, 기획안 글 속 이슈 주소는 `FE#123` 으로 줄여 보입니다 | 글자·긴 주소 그대로 보입니다 |
 | `MENU_ROUTES` | `주소첫조각=메뉴` 목록 (예: `dashboard=대시보드,settings=설정`). 코멘트 이슈의 `메뉴::…` 라벨이 됩니다 | 모든 코멘트가 `메뉴::기타` |
@@ -90,7 +92,8 @@ npm run setup
 ## 4-2. 깃허브 토큰 발급 (코멘트를 깃허브 이슈로 남길 때)
 
 `.env` 에 `COMMENT_PROVIDER=github` 를 적으면 코멘트가 깃랩 대신 깃허브 이슈로 남습니다. 이슈 본문 모양, 라벨(`화면코멘트`, `메뉴::…`), 답글·해결(이슈 닫기·다시 열기), `@` 멘션은 깃랩과 같습니다.
-범위는 **이 PC 에서 띄운 도구**입니다. 공유 링크(`npm run bundle`)의 코멘트와 원격 지식 베이스 받기는 아직 깃랩만 됩니다.
+공유 링크(`npm run bundle`, `npm run deploy`)와 원격 지식 베이스 받기도 이 값을 따라 깃허브를 씁니다. 공유 링크 쪽은 [공유 링크 · 깃허브로 쓰기](sharing.md#깃허브로-쓰기)를 보세요.
+원격 지식 베이스를 받으려면 토큰에 그 저장소의 **Contents: Read** 권한도 더합니다.
 
 **각자 본인 계정으로** 발급하세요. 깃허브 → Settings → Developer settings → **Fine-grained personal access tokens** → 새 토큰.
 **Repository access** 에서 코멘트를 저장할 저장소(와 `KIT_GITHUB_REPO` 를 쓴다면 그 저장소)를 고르고 아래 권한을 줍니다.

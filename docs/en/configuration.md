@@ -54,7 +54,7 @@ Comments are stored one issue per comment, labelled `화면코멘트` ("screen c
 
 ## Comments (GitHub)
 
-Set `COMMENT_PROVIDER=github` to file comments as GitHub issues instead of GitLab issues. This applies to the tool you run locally; share-link comments and the remote knowledge base are still GitLab-only. See [Setup](setup.md#4-2-create-a-github-token-only-if-comments-go-to-github-issues).
+Set `COMMENT_PROVIDER=github` to file comments as GitHub issues instead of GitLab issues. Share links and the remote knowledge base follow the same setting. See [Setup](setup.md#4-2-create-a-github-token-only-if-comments-go-to-github-issues).
 
 | Variable | Default | Description |
 |---|---|---|
@@ -65,6 +65,7 @@ Set `COMMENT_PROVIDER=github` to file comments as GitHub issues instead of GitLa
 | `GITHUB_LABELS` | empty | Labels always added to comment issues, comma-separated. The panel's comment list is filtered by them too |
 | `GITHUB_EXPECTED_USER` | empty | Your GitHub username. Warns if the token belongs to someone else. Empty means no check |
 | `GITHUB_CAPTURE_BRANCH` | `live-spec-captures` | Branch that screenshots are committed to (GitHub's API cannot attach files to issues) |
+| `GITHUB_RESOLVERS` | `GITHUB_EXPECTED_USER` | GitHub usernames (comma-separated) allowed to resolve comments on a share link. Empty with no expected user means anyone |
 | `KIT_GITHUB_REPO` | empty | Repository (`owner/repo`) that receives **도구 개선 요청** feedback. Empty hides the button |
 
 ## Remote knowledge base (GitLab)
@@ -77,7 +78,15 @@ When `GITLAB_URL` and `GITLAB_TOKEN` are set and a project is known, live-spec f
 | `KB_GITLAB_PATH` | `snapshots` | Folder in that project |
 | `KB_GITLAB_BRANCH` | `main` | Branch to read |
 
-These three are read by the code but are not in `.env.example`.
+## Remote knowledge base (GitHub)
+
+With `COMMENT_PROVIDER=github`, the same fetch reads from a GitHub repository instead. The token needs **Contents: Read** on that repository.
+
+| Variable | Default | Description |
+|---|---|---|
+| `KB_GITHUB_REPO` | `GITHUB_REPO` | Repository (`owner/repo`) that holds the snapshots |
+| `KB_GITHUB_PATH` | `snapshots` | Folder in that repository |
+| `KB_GITHUB_BRANCH` | default branch | Branch to read |
 
 ## Share links (`npm run bundle`, `npm run deploy`)
 
