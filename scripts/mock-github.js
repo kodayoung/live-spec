@@ -7,8 +7,10 @@ import { pathToFileURL } from 'node:url'
 export function startMockGithub({ port = 0, dropLabels = false } = {}) {
   const state = { issues: [], comments: {}, refs: new Set(), files: new Map(), calls: [], dropLabels }
   const user = { login: 'tester', name: 'Test User' }
+  // 공유 링크(overlay/github-browser.js)도 브라우저에서 부르므로 진짜 깃허브처럼 CORS 를 연다
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Authorization, Content-Type, Accept, X-GitHub-Api-Version', 'Access-Control-Allow-Methods': 'GET, POST, PATCH, PUT, DELETE', 'Access-Control-Allow-Private-Network': 'true' }
   const send = (res, code, body) => {
-    res.writeHead(code, { 'Content-Type': 'application/json' })
+    res.writeHead(code, { 'Content-Type': 'application/json', ...cors })
     res.end(body === undefined ? '' : JSON.stringify(body))
   }
   const view = (it) => ({ ...it, comments: (state.comments[it.number] ?? []).length })
@@ -19,6 +21,10 @@ export function startMockGithub({ port = 0, dropLabels = false } = {}) {
     let body = ''
     for await (const c of req) body += c
     const json = body ? JSON.parse(body) : {}
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204, cors)
+      return res.end()
+    }
     state.calls.push(`${req.method} ${path}`)
     if (req.headers.authorization !== 'Bearer test') return send(res, 401, { message: 'Bad credentials' })
 
@@ -74,6 +80,23 @@ export function startMockGithub({ port = 0, dropLabels = false } = {}) {
         if (state.refs.has(name)) return send(res, 422, { message: 'Reference already exists' })
         state.refs.add(name)
         return send(res, 201, {})
+      }
+      // 파일 읽기: 폴더면 목록, 파일이면 raw 또는 base64. ref 가 없으면 main (원격 지식 베이스·[코드 받기])
+      if ((m = rest.match(/^contents\/(.+)$/)) && req.method === 'GET') {
+        const ref = url.searchParams.get('ref') ?? 'main'
+        const p = decodeURIComponent(m[1])
+        const file = state.files.get(`${ref}:${p}`)
+        if (file !== undefined) {
+          if (/raw/.test(req.headers.accept ?? '')) {
+            res.writeHead(200, { 'Content-Type': 'application/octet-stream', ...cors })
+            return res.end(Buffer.from(file, 'base64'))
+          }
+          return send(res, 200, { type: 'file', name: p.split('/').pop(), path: p, content: file, encoding: 'base64' })
+        }
+        const list = [...state.files.keys()]
+          .filter((k) => k.startsWith(`${ref}:${p}/`) && !k.slice(ref.length + p.length + 2).includes('/'))
+          .map((k) => ({ type: 'file', name: k.split('/').pop(), path: k.slice(ref.length + 1) }))
+        return list.length ? send(res, 200, list) : send(res, 404, { message: 'Not Found' })
       }
       if ((m = rest.match(/^contents\/(.+)$/)) && req.method === 'PUT') {
         if (!state.refs.has(json.branch)) return send(res, 404, { message: 'Branch not found' })

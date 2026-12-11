@@ -6,7 +6,7 @@
 
 ```bash
 npm run bundle     # 기획 건별로 화면을 빌드해서 public/ 에 담습니다
-npm run deploy     # 깃랩 Pages 에 올립니다
+npm run deploy     # 깃랩 Pages 에 올립니다 (COMMENT_PROVIDER=github 이면 깃허브 Pages)
 ```
 
 동료는 **설치도 clone 도 없이** 주소만 엽니다.
@@ -124,6 +124,36 @@ develop 과 비교하면 앞 갈래 변경까지 섞입니다.
 GITLAB_OAUTH_CLIENT_ID=<Application ID>
 PAGES_URL=<Redirect URI 와 똑같은 주소>
 ```
+
+## 깃허브로 쓰기
+
+`.env` 에 `COMMENT_PROVIDER=github` 를 적고 구우면 공유 링크가 깃허브를 씁니다. 묶음을 만드는 방식과 링크에서 보이는 것은 같고, 다른 점은 아래와 같습니다.
+
+**올리는 곳.** `npm run deploy` 가 `PAGES_REPO` 저장소의 `pages` 가지에 묶음을 `docs/` 폴더로 올립니다. 저장소에서 한 번만 정해 둡니다.
+
+깃허브 → 저장소 → **Settings** → **Pages** → Source: **Deploy from a branch** → Branch: `pages`, 폴더: `/docs`
+
+- 링크는 **뿌리 주소**에서만 돕니다. 묶음이 `/__spec/`, `/{건}/` 같은 뿌리 주소를 쓰기 때문입니다. `<계정>.github.io` 저장소(개인·조직 사이트)를 쓰거나 저장소에 사용자 도메인을 연결합니다. `<계정>.github.io/<저장소>/` 같은 하위 경로에서는 화면이 뜨지 않으며, 그런 `PAGES_URL` 이면 `npm run bundle` 이 경고합니다.
+- 깃허브 Pages 는 무료 요금제에서 공개 저장소만 됩니다. 비공개 저장소에서 Pages 를 쓰려면 유료 요금제가 필요하고, 그때도 Pages 주소 자체는 누구나 열 수 있습니다(Enterprise Cloud 의 비공개 Pages 는 예외).
+- `patches/`(코드 받기 파일)는 `docs/` 밖에 두어 Pages 주소로는 열리지 않습니다. 패널의 **코드 받기**가 깃허브 API 로 받으므로 저장소를 읽을 수 있는 사람만 받습니다. 공개 저장소라면 누구나 읽을 수 있다는 점에 주의하세요.
+- 묶음에 `.nojekyll` 을 넣어 `__spec/` 폴더가 Jekyll 에 걸러지지 않게 합니다.
+
+**코멘트는 각자 자기 토큰으로.** 깃허브는 토큰 교환에 비밀값(client secret)이 필요하고 그 주소가 브라우저 요청을 받지 않아서, 서버 없는 링크에서는 깃랩처럼 로그인할 수 없습니다.
+그래서 보는 사람이 패널의 **깃허브 토큰 넣기**를 눌러 자기 토큰을 한 번 넣습니다. 토큰은 그 사람 브라우저 탭(sessionStorage)에만 남고 묶음에는 들어가지 않습니다. 작성자는 본인으로 찍힙니다.
+
+깃허브 → Settings → Developer settings → **Fine-grained personal access tokens** → 새 토큰
+
+| 칸 | 넣을 값 |
+|---|---|
+| Repository access | `GITHUB_REPO` 저장소만 (개선 요청을 받으면 `KIT_GITHUB_REPO`, 코드 받기는 `PAGES_REPO` 도) |
+| Permissions | **Issues: Read and write**. 화면 캡처까지 올리려면 **Contents: Read and write** |
+| Expiration | 짧게 (검토 기간만) |
+
+- 이슈에 라벨을 붙이려면 그 저장소에서 Triage 이상 권한이 있어야 합니다. 권한이 모자라면 이슈만 생기고 라벨이 빠지므로 패널이 알려 줍니다.
+- 코멘트 해결(이슈 닫기·다시 열기)은 `.env` 의 `GITHUB_RESOLVERS` 계정만 합니다(비워 두면 `GITHUB_EXPECTED_USER` 한 명, 그것도 비면 누구나).
+- 화면 캡처는 로컬 도구와 같이 `GITHUB_CAPTURE_BRANCH` 가지에 PNG 로 커밋됩니다. Contents 쓰기 권한이 없으면 글만 올라갑니다.
+
+`GITLAB_OAUTH_CLIENT_ID` 는 쓰지 않습니다. `PAGES_URL` 은 이슈 본문의 화면 링크에 쓰니 그대로 적습니다.
 
 ## 프론트 개발자가 코드 받기
 

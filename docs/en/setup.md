@@ -72,7 +72,8 @@ Put the value in `GITLAB_TOKEN=` in `.env`, and the project in `GITLAB_PROJECT_I
 ## 4-2. Create a GitHub token (only if comments go to GitHub issues)
 
 Put `COMMENT_PROVIDER=github` in `.env` to file comments as GitHub issues instead of GitLab issues. The issue body, labels (`화면코멘트`, `메뉴::…`), replies, resolving (closing and reopening the issue), and `@` mentions work the same as on GitLab.
-This applies to **the tool you run locally**. Share-link (`npm run bundle`) comments and the remote knowledge base are still GitLab-only.
+Share links (`npm run bundle`, `npm run deploy`) and the remote knowledge base follow the same setting. For share links, see [Sharing · Using GitHub](sharing.md#using-github).
+To fetch the remote knowledge base, also give the token **Contents: Read** on that repository.
 
 Create the token with **your own** account: GitHub → Settings → Developer settings → **Fine-grained personal access tokens** → new token.
 Under **Repository access**, choose the repository that stores comments (and the `KIT_GITHUB_REPO` repository if you use it), and grant:

@@ -1,6 +1,8 @@
 // 깃허브 코멘트 점검.  실행: npm run check:github
 //   진짜 깃허브에는 아무것도 만들지 않는다. scripts/mock-github.js 가 흉내 내는 API 를 상대로
 //   등록·목록·답글·해결·캡처·권한 문제를 돌려 보고, 깃랩이 기본값인지도 본다.
+//   공유 링크(overlay/github-browser.js)·원격 지식 베이스(proxy/kbremote.js)·Pages 올리기(scripts/deploy-pages.sh)도 본다.
+//   공유 링크 점검에는 Chrome 이 필요하다. 없다면 npx playwright install chromium 을 한 번 실행하세요.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -94,5 +96,82 @@ assert.match(probe({ COMMENT_PROVIDER: 'github', GITHUB_TOKEN: 't' }).status, /G
 assert.match(probe({ COMMENT_PROVIDER: 'github', GITHUB_TOKEN: 't', GITHUB_REPO: 'nope' }).status, /owner\/repo/)
 assert.match(probe({ COMMENT_PROVIDER: 'bitbucket' }).status, /gitlab 또는 github/)
 console.log('통과  제공자 고르기·꺼진 상태')
+
+// 원격 지식 베이스: 저장소 snapshots/ 의 보관본 중 이름이 가장 늦은 것을 받는다
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64')
+mock.state.files.set('main:snapshots/2026-12-01.json', b64({ v: 1 }))
+mock.state.files.set('main:snapshots/2026-12-09.json', b64({ v: 2 }))
+mock.state.files.set('main:snapshots/readme.md', b64('x'))
+const kb = await import(`${root}/proxy/kbremote.js`)
+assert.equal(kb.remoteReady, true)
+assert.match(kb.remoteStatus(), /깃허브.*me\/demo \/ snapshots/)
+const got = await kb.fetchRemoteKb()
+assert.equal(got.file, '2026-12-09.json')
+assert.deepEqual(got.snapshot, { v: 2 })
+console.log('통과  원격 지식 베이스')
+
+// Pages 올리기: 깃허브면 pages 가지의 docs/ 에 묶음(.nojekyll 포함), patches/ 는 그 밖. 깃랩이면 예전 그대로
+const 올려보기 = (provider) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'live-spec-deploy-'))
+  const bare = path.join(dir, 'pages.git')
+  execFileSync('git', ['init', '-q', '--bare', bare])
+  fs.mkdirSync(path.join(dir, 'scripts'))
+  fs.mkdirSync(path.join(dir, 'deploy'))
+  fs.copyFileSync(path.join(root, 'scripts/deploy-pages.sh'), path.join(dir, 'scripts/deploy-pages.sh'))
+  fs.copyFileSync(path.join(root, 'deploy/pages-ci.yml'), path.join(dir, 'deploy/pages-ci.yml'))
+  fs.mkdirSync(path.join(dir, 'public/__spec'), { recursive: true })
+  fs.writeFileSync(path.join(dir, 'public/index.html'), 'hi')
+  fs.writeFileSync(path.join(dir, 'public/__spec/overlay.js'), '')
+  fs.mkdirSync(path.join(dir, 'patches'))
+  fs.writeFileSync(path.join(dir, 'patches/demo.patch'), 'diff')
+  fs.writeFileSync(path.join(dir, '.env'), `PAGES_REPO=${bare}\nCOMMENT_PROVIDER=${provider}\n`)
+  const who = { GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' }
+  execFileSync('bash', [path.join(dir, 'scripts/deploy-pages.sh')], { env: { ...process.env, ...who }, stdio: 'ignore' })
+  return execFileSync('git', ['-C', bare, 'ls-tree', '-r', '--name-only', 'pages']).toString().trim().split('\n').sort()
+}
+assert.deepEqual(올려보기('github'), ['docs/.nojekyll', 'docs/__spec/overlay.js', 'docs/index.html', 'patches/demo.patch'])
+assert.deepEqual(올려보기('gitlab'), ['.gitlab-ci.yml', 'patches/demo.patch', 'public/__spec/overlay.js', 'public/index.html'])
+console.log('통과  Pages 올리기')
+
+// 공유 링크: 서버 없이 브라우저가 깃허브 API 를 부른다. 보는 사람 토큰은 탭에만 있다
+const { chromium } = await import('playwright')
+const 브라우저 = await chromium.launch()
+const 쪽 = await 브라우저.newPage()
+const 설정 = { url: mock.url, repo: 'me/demo', labels: '', redirect: 'https://share.test/', kitRepo: 'me/kit', pagesProject: 'me/demo', resolvers: 'tester', branch: 'feat-a', sha: 'abc1234' }
+await 쪽.route(`${mock.url}/__share/**`, (r) =>
+  r.fulfill({
+    contentType: 'text/html; charset=utf-8',
+    body: `<script>window.__PK_GITHUB=${JSON.stringify(설정)};window.__PK_PLAN={slug:'feat-a'}</script>
+      <script>${fs.readFileSync(path.join(root, 'overlay/gitlab-browser.js'), 'utf8')}</script>
+      <script>${fs.readFileSync(path.join(root, 'overlay/github-browser.js'), 'utf8')}</script>`,
+  }),
+)
+await 쪽.goto(`${mock.url}/__share/`)
+mock.state.files.set('pages:patches/feat-a.patch', Buffer.from('diff --git a/x b/x').toString('base64'))
+const 공유 = await 쪽.evaluate(async () => {
+  const gh = window.__pkGithub
+  const out = { gitlab: Boolean(window.__pkGitlab), 꺼짐: await gh.comments('대시보드') }
+  sessionStorage.setItem('pk.gh.token', 'test')
+  out.나 = await gh.me()
+  await gh.post({ title: '[대시보드] 링크에서', body: '링크에서 남긴 의견', specId: 's1', route: '/dash', menu: '대시보드', screen: '대시보드', item: '표', at: null })
+  const 목록 = await gh.comments('대시보드')
+  const 새것 = 목록.threads.find((t) => t.specId === 's1')
+  await gh.post({ iid: 새것.id, body: '답글' })
+  await gh.post({ iid: 새것.id, resolved: true }, '/resolve')
+  const 다시 = (await gh.comments('대시보드')).threads.find((t) => t.id === 새것.id)
+  out.새것 = { branch: 새것.branch, sha: 새것.sha, route: 새것.route, 해결: 다시.resolved, 글: 다시.notes.map((n) => n.body), canResolve: 목록.canResolve }
+  out.patch = await (await gh.patch('feat-a')).text()
+  out.멤버 = await gh.members('day')
+  return out
+})
+await 브라우저.close()
+assert.equal(공유.gitlab, false, '깃허브 묶음에는 깃랩 창구가 없다')
+assert.equal(공유.꺼짐.needLogin, true)
+assert.deepEqual(공유.나, { name: 'Test User', username: 'tester' })
+assert.deepEqual(공유.새것, { branch: 'feat-a', sha: 'abc1234', route: '/dash', 해결: true, 글: ['링크에서 남긴 의견', '답글'], canResolve: true })
+assert.match(mock.state.issues.find((i) => i.title === '[대시보드] 링크에서').body, /\* 링크 : https:\/\/share\.test\/\?plan=feat-a&go=\/dash/)
+assert.equal(공유.patch, 'diff --git a/x b/x')
+assert.deepEqual(공유.멤버, [{ username: 'dayoung', name: 'dayoung' }])
+console.log('통과  공유 링크 코멘트·코드 받기')
 
 mock.close()
